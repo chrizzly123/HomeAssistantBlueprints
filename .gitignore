@@ -1,0 +1,10 @@
+# Alles ignorieren ...
+/*
+
+# ... außer:
+!.gitignore
+!README.md
+!LICENSE
+
+# Blueprints
+!blueprints/
