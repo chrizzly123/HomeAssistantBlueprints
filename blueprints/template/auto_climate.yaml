@@ -1,0 +1,156 @@
+# Ablage: config/blueprints/template/auto_climate.yaml
+#
+# Der virtuelle Modus "auto" wird in einem input_boolean gespeichert. Der
+# Helfer überlebt Neustarts und Nichtverfügbarkeit des Thermostats.
+# Der Helfer ist führend: Ist er an, zeigt die Entität "auto", unabhängig
+# vom Zustand des Thermostats.
+#
+# Nutzung (z. B. in einem Package):
+#
+# input_boolean:
+#   wohnzimmer_heizung_auto:
+#     name: Wohnzimmer Heizung Auto
+#
+# template:
+#   - use_blueprint:
+#       path: auto_climate.yaml
+#       input:
+#         name: Wohnzimmer Heizung
+#         thermostat: climate.heizkoerper_wohnzimmer
+#         auto_helper: input_boolean.wohnzimmer_heizung_auto
+#         humidity_sensor: sensor.wohnzimmer_luftfeuchtigkeit # optional
+#         unique_id: wohnzimmer_heizung
+
+blueprint:
+  name: Climate mit virtuellem Auto-Modus
+  description: >
+    Wrapper um ein Heizkörperthermostat (off/heat). Ergänzt einen virtuellen
+    HVAC-Modus "auto", damit eigene Automationen nur dann zeitgesteuert die
+    Temperatur setzen, wenn die Climate-Entität auf "auto" steht. Der Zustand
+    "auto" liegt in einem input_boolean, der pro Thermostat angelegt werden muss
+    und führend ist: Ist er an, steht die Entität auf "auto". Wird das
+    Thermostat extern ausgeschaltet, bleibt "auto" bestehen, sofern der Helfer
+    nicht separat zurückgesetzt wird. Optional: Luftfeuchtigkeitssensor (nur
+    Anzeige, keine Regelung).
+  domain: template
+  input:
+    name:
+      name: Name der Climate-Entität
+      description: Anzeigename und Basis für die Entity-ID (z. B. Wohnzimmer Heizung).
+      default: "Heizung"
+      selector:
+        text:
+    thermostat:
+      name: Heizkörperthermostat
+      description: Das echte Thermostat (climate) mit den Modi off und heat.
+      selector:
+        entity:
+          filter:
+            - domain: climate
+    auto_helper:
+      name: Helfer für den Auto-Modus
+      description: >
+        input_boolean, der merkt, ob "auto" aktiv ist. Ein Helfer pro
+        Thermostat, nicht mehrfach verwenden.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+    humidity_sensor:
+      name: Luftfeuchtigkeitssensor (optional)
+      description: Nur Anzeige als current_humidity, es wird nichts geregelt.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: humidity
+    min_temp:
+      name: Minimale Solltemperatur
+      description: Untere Grenze für den Slider im Dashboard.
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 40
+          step: 0.5
+          unit_of_measurement: "°C"
+          mode: box
+    max_temp:
+      name: Maximale Solltemperatur
+      description: Obere Grenze für den Slider im Dashboard.
+      default: 35
+      selector:
+        number:
+          min: 0
+          max: 40
+          step: 0.5
+          unit_of_measurement: "°C"
+          mode: box
+    temp_step:
+      name: Schrittweite der Solltemperatur
+      description: Schrittweite beim Einstellen (zum Beispiel 0,5 oder 1).
+      default: 0.5
+      selector:
+        number:
+          min: 0.5
+          max: 5
+          step: 0.5
+          unit_of_measurement: "°C"
+          mode: box
+
+# Blueprint-Inputs sind keine Template-Variablen, daher hier exponieren.
+variables:
+  thermostat: !input thermostat
+  auto_helper: !input auto_helper
+  humidity_sensor: !input humidity_sensor
+
+# Zustandsbasierte Entität (keine Trigger): sie rechnet sich neu, sobald sich
+# Thermostat, Helfer oder Feuchtesensor ändern.
+climate:
+  - name: !input name
+    availability: >
+      {{ states(thermostat) not in ['unavailable', 'unknown'] and
+         states(auto_helper) not in ['unavailable', 'unknown'] }}
+    temperature_unit: "°C"
+    min_temperature: !input min_temp
+    max_temperature: !input max_temp
+    target_temperature_step: !input temp_step
+    hvac_modes: "{{ ['off', 'heat', 'auto'] }}"
+    # Der Helfer ist führend: an = auto. Sonst kommt der Modus unverändert
+    # vom Thermostat.
+    hvac_mode: >
+      {% set t = states(thermostat) %}
+      {% if is_state(auto_helper, 'on') %}
+        auto
+      {% elif t in ['off', 'heat'] %}
+        {{ t }}
+      {% else %}
+        {{ none }}
+      {% endif %}
+    hvac_action: "{{ state_attr(thermostat, 'hvac_action') }}"
+    current_temperature: "{{ state_attr(thermostat, 'current_temperature') }}"
+    target_temperature: "{{ state_attr(thermostat, 'temperature') }}"
+    current_humidity: >
+      {% if humidity_sensor is string and humidity_sensor | length > 0 %}
+        {{ states(humidity_sensor) | float(none) }}
+      {% else %}
+        {{ none }}
+      {% endif %}
+    set_hvac_mode:
+      # Erst den Helfer setzen, dann das Thermostat umschalten.
+      # auto schaltet das Thermostat real auf heat.
+      - action: "input_boolean.turn_{{ 'on' if hvac_mode == 'auto' else 'off' }}"
+        target:
+          entity_id: "{{ auto_helper }}"
+      - action: climate.set_hvac_mode
+        target:
+          entity_id: "{{ thermostat }}"
+        data:
+          hvac_mode: "{{ 'heat' if hvac_mode == 'auto' else hvac_mode }}"
+    set_temperature:
+      - action: climate.set_temperature
+        target:
+          entity_id: "{{ thermostat }}"
+        data:
+          temperature: "{{ temperature }}"
