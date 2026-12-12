@@ -11,6 +11,10 @@ blueprint:
     Manuelle Änderungen am Thermostat (physisch oder per UI) bleiben erhalten
     bis zum nächsten aktiven Slot-Wechsel.
   domain: automation
+  homeassistant:
+    # climate.hvac_mode_changed / climate.is_hvac_mode (zweckbezogene Trigger
+    # und Conditions) sind ab 2026.7 Standard, davor nur als Labs-Feature.
+    min_version: "2026.7.0"
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
     geraete:

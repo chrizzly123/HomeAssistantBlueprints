@@ -8,3 +8,14 @@
 
 # Blueprints
 !blueprints/
+
+# CI / Tooling
+!.github/
+!.yamllint
+!scripts/
+!tests/
+!requirements-ci.txt
+
+# Python
+__pycache__/
+*.pyc
