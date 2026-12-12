@@ -1,19 +1,4 @@
-# Alles ignorieren ...
-/*
-
-# ... außer:
-!.gitignore
-!README.md
-!LICENSE
-
-# Blueprints
-!blueprints/
-
-# CI / Tooling
-!.github/
-!.yamllint
-!scripts/
-
-# Python
 __pycache__/
 *.pyc
+.venv/
+.DS_Store
