@@ -2,14 +2,16 @@ blueprint:
   name: "Heizungssteuerung mit Fenstererkennung"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/automation/heizungssteuerung.yaml
   description: >-
-    Zeitgesteuerte Heizungssteuerung mit automatischer Fenster-offen-Pausierung
-    über einen Sensor. Der Sensor sollte bzgl. Flickering abgesichert sein.
-    Bis zu 8 Zeitslots; sind keine Slots definiert, passiert bei geschlossenem
-    Fenster nichts. Bei offenem Fenster wird der Frostschutz dagegen immer
-    gesetzt, auch ohne definierte Slots.
-    Die gesamte Automatisierung ist nur aktiv wenn der Thermostat im Auto-Modus ist.
-    Manuelle Änderungen am Thermostat (physisch oder per UI) bleiben erhalten
-    bis zum nächsten aktiven Slot-Wechsel.
+    Setzt die Solltemperatur eines Thermostats nach einem Heizplan-Sensor
+    (Blueprint "Heizplan als Sensor") und senkt bei offenem Fenster auf
+    Frostschutz ab. Diese Automation ist die einzige, die die Solltemperatur
+    schreibt.
+    Nur aktiv, wenn das Thermostat im Auto-Modus ist.
+    Bei offenem Fenster gilt immer der Frostschutz, auch wenn der Heizplan
+    unbekannt ist. Ist das Fenster zu und der Heizplan unbekannt, passiert nichts.
+    Manuelle Änderungen (physisch oder per UI) bleiben bis zur nächsten
+    Slot-Grenze erhalten. Der Fenstersensor sollte gegen Flackern abgesichert
+    sein.
   domain: automation
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
@@ -19,7 +21,7 @@ blueprint:
       input:
         climate_entity:
           name: "Klima-Entität (Thermostat)"
-          description: "Climate-Entität des Raums"
+          description: "Climate-Entität des Raums (z. B. aus 'Climate mit virtuellem Auto-Modus')."
           selector:
             entity:
               filter:
@@ -28,13 +30,23 @@ blueprint:
         window_sensor:
           name: "Fenster-Sensor"
           description: >-
-            Binärer Sensor, der 'on' wird wenn das Fenster offen ist.
-            Empfohlen: mit delay_off-Wrapper versehen, damit die
-            sensorseitige Hysterese übernimmt und es nicht zu Flickering kommt.
+            Binärer Sensor, der 'on' wird, wenn das Fenster offen ist.
+            Empfohlen: mit delay_off-Wrapper versehen, damit es nicht zu
+            Flackern kommt.
           selector:
             entity:
               filter:
                 - domain: binary_sensor
+
+        schedule_sensor:
+          name: "Heizplan-Sensor"
+          description: >-
+            Sensor aus dem Blueprint "Heizplan als Sensor". Sein Zustand ist
+            die Solltemperatur laut Zeitplan.
+          selector:
+            entity:
+              filter:
+                - domain: sensor
 
     # ── Temperaturen ────────────────────────────────────────────────────────
     temperaturen:
@@ -45,7 +57,7 @@ blueprint:
           name: "Frostschutz-Temperatur bei offenem Fenster"
           description: >-
             Solltemperatur, während das Fenster offen ist. Gilt immer, auch
-            wenn keine Zeitslots definiert sind.
+            wenn der Heizplan unbekannt ist.
           default: 5
           selector:
             number:
@@ -55,269 +67,21 @@ blueprint:
               unit_of_measurement: "°C"
               mode: slider
 
-    # ── Zeitslots ───────────────────────────────────────────────────────────
-    # Ein Slot ist aktiv sobald slot*_temp > 0 gesetzt ist.
-    # Slots mit Temperatur 0 gelten als deaktiviert und werden ignoriert.
-    # Slots werden nach Uhrzeit sortiert; der zuletzt erreichte gilt bis zum
-    # nächsten.
-
-    slot_1:
-      name: "Slot 1"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot1_begin_time:
-          name: "Slot 1 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot1_temp:
-          name: "Slot 1 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_2:
-      name: "Slot 2"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot2_begin_time:
-          name: "Slot 2 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot2_temp:
-          name: "Slot 2 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_3:
-      name: "Slot 3"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot3_begin_time:
-          name: "Slot 3 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot3_temp:
-          name: "Slot 3 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_4:
-      name: "Slot 4"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot4_begin_time:
-          name: "Slot 4 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot4_temp:
-          name: "Slot 4 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_5:
-      name: "Slot 5"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot5_begin_time:
-          name: "Slot 5 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot5_temp:
-          name: "Slot 5 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_6:
-      name: "Slot 6"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot6_begin_time:
-          name: "Slot 6 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot6_temp:
-          name: "Slot 6 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_7:
-      name: "Slot 7"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot7_begin_time:
-          name: "Slot 7 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot7_temp:
-          name: "Slot 7 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_8:
-      name: "Slot 8"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot8_begin_time:
-          name: "Slot 8 – Uhrzeit – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot8_temp:
-          name: "Slot 8 – Solltemperatur"
-          description: >-
-            Solltemperatur ab Beginn dieses Slots. 0 °C bedeutet: Slot
-            deaktiviert (wird komplett ignoriert).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
 # ── Laufzeit-Variablen ────────────────────────────────────────────────────────
 variables:
   _climate: !input climate_entity
   _frost: !input window_open_temp
   _window_sensor: !input window_sensor
-  _slot1_begin_time: !input slot1_begin_time
-  _slot1_temp: !input slot1_temp
-  _slot2_begin_time: !input slot2_begin_time
-  _slot2_temp: !input slot2_temp
-  _slot3_begin_time: !input slot3_begin_time
-  _slot3_temp: !input slot3_temp
-  _slot4_begin_time: !input slot4_begin_time
-  _slot4_temp: !input slot4_temp
-  _slot5_begin_time: !input slot5_begin_time
-  _slot5_temp: !input slot5_temp
-  _slot6_begin_time: !input slot6_begin_time
-  _slot6_temp: !input slot6_temp
-  _slot7_begin_time: !input slot7_begin_time
-  _slot7_temp: !input slot7_temp
-  _slot8_begin_time: !input slot8_begin_time
-  _slot8_temp: !input slot8_temp
+  _schedule_sensor: !input schedule_sensor
 
-  # Computes the current scheduled temperature based on active slots.
-  # Active slots have a temp > 0. Disabled slots are ignored.
-  # The last slot whose begin time has passed is used; if no slot has started
-  # yet today, the last slot of the day before is used (wrap around at midnight).
-  # Returns 'none' if no slots are defined at all.
-  # (trigger.now | default(now())) handles non-time triggers where trigger.now
-  # does not exist — on those triggers the result is only used as input to _target_temp.
+  # Solltemperatur laut Heizplan, oder 'none', wenn der Sensor keinen Wert hat.
   _schedule_temp: >-
-    {% set now_hms = (trigger.now | default(now())).strftime('%H:%M:%S') %}
-    {% set all_slots = [
-        (_slot1_begin_time, _slot1_temp | float(0)),
-        (_slot2_begin_time, _slot2_temp | float(0)),
-        (_slot3_begin_time, _slot3_temp | float(0)),
-        (_slot4_begin_time, _slot4_temp | float(0)),
-        (_slot5_begin_time, _slot5_temp | float(0)),
-        (_slot6_begin_time, _slot6_temp | float(0)),
-        (_slot7_begin_time, _slot7_temp | float(0)),
-        (_slot8_begin_time, _slot8_temp | float(0))
-      ] %}
-    {% set slots = all_slots | selectattr('1', 'gt', 0) | list | sort(attribute=0) %}
-    {% set active = slots | selectattr('0', '<=', now_hms) | list %}
-    {% if active %}
-      {{ active[-1][1] }}
-    {% elif slots %}
-      {{ slots[-1][1] }}
-    {% else %}
-      none
-    {% endif %}
+    {% set s = states(_schedule_sensor) %}
+    {{ s | float if is_number(s) else 'none' }}
 
-  # Final temperature to apply — accounts for window state.
-  # An open window always wins: the frost protection temperature is applied
-  # even if no slots are defined. 'none' is only returned when the window is
-  # closed AND no slots are defined; the action guard then aborts silently.
-  # For window triggers: uses trigger.to_state.state (frozen at trigger time).
-  # For all other triggers: uses live sensor state via is_state().
+  # Endgültige Solltemperatur. Ein offenes Fenster gewinnt immer.
+  # Bei Fenster-Triggern zählt der Zustand zum Auslösezeitpunkt
+  # (trigger.to_state), sonst der aktuelle Zustand des Sensors.
   _target_temp: >-
     {% if trigger.id in ['fenster_auf', 'fenster_zu'] %}
       {% set window_on = trigger.to_state.state == 'on' %}
@@ -332,62 +96,12 @@ variables:
       {{ _schedule_temp | float }}
     {% endif %}
 
-  # True only when the trigger-fired time exactly matches an active slot's begin time.
-  # Active slots have a temp > 0.
-  # Unused slots still fire ghost triggers (at midnight).
-  # This variable is used to swallow those silently.
-  # trigger.now is used instead of now() so the check is stable even if this
-  # run was delayed in the queue behind a fenster_zu delay.
-  # If evaluated outside of a time trigger, trigger.now is null and we use now().
-  _is_real_slot: >-
-    {% set now_hms = (trigger.now | default(now())).strftime('%H:%M:%S') %}
-    {% set all_slots = [
-        (_slot1_begin_time, _slot1_temp | float(0)),
-        (_slot2_begin_time, _slot2_temp | float(0)),
-        (_slot3_begin_time, _slot3_temp | float(0)),
-        (_slot4_begin_time, _slot4_temp | float(0)),
-        (_slot5_begin_time, _slot5_temp | float(0)),
-        (_slot6_begin_time, _slot6_temp | float(0)),
-        (_slot7_begin_time, _slot7_temp | float(0)),
-        (_slot8_begin_time, _slot8_temp | float(0))
-      ] %}
-    {{ all_slots
-       | selectattr('0', '==', now_hms)
-       | selectattr('1', 'gt', 0)
-       | list | count > 0 }}
-
 # ── Trigger ───────────────────────────────────────────────────────────────────
 triggers:
-  - trigger: time
-    at: !input slot1_begin_time
-    id: "zeitplan"
-
-  - trigger: time
-    at: !input slot2_begin_time
-    id: "zeitplan"
-
-  - trigger: time
-    at: !input slot3_begin_time
-    id: "zeitplan"
-
-  - trigger: time
-    at: !input slot4_begin_time
-    id: "zeitplan"
-
-  - trigger: time
-    at: !input slot5_begin_time
-    id: "zeitplan"
-
-  - trigger: time
-    at: !input slot6_begin_time
-    id: "zeitplan"
-
-  - trigger: time
-    at: !input slot7_begin_time
-    id: "zeitplan"
-
-  - trigger: time
-    at: !input slot8_begin_time
+  # Jede Änderung am Heizplan-Sensor, auch an Attributen. Ob es eine echte
+  # Slot-Grenze war, prüft der Zeitplan-Zweig.
+  - trigger: state
+    entity_id: !input schedule_sensor
     id: "zeitplan"
 
   - trigger: state
@@ -421,8 +135,7 @@ actions:
       entity_id: !input climate_entity
     options:
       hvac_mode: "auto"
-  # Guard: do nothing if window is closed and no slots are defined
-  # (with an open window _target_temp is always the frost temperature)
+  # Guard: do nothing if window is closed and the schedule has no value
   - condition: template
     value_template: "{{ _target_temp != 'none' }}"
 
@@ -431,14 +144,21 @@ actions:
       - conditions:
           - condition: trigger
             id: "zeitplan"
-          # Ghost trigger guard: unused slots all default to 00:00:00 and fire
-          # at midnight. Only proceed if the trigger time matches a real
-          # active slot (temp > 0).
+          # Nur echte Wechsel: Temperatur oder aktiver Slot (aktiv_seit) hat
+          # sich geändert. Übergänge von/zu unavailable/unknown (Neustart,
+          # Template-Reload) zählen nicht, damit manuelle Änderungen nicht
+          # überschrieben werden. Den Neustart fängt ha_start ab.
           - condition: template
-            value_template: "{{ _is_real_slot }}"
+            value_template: >-
+              {% set f = trigger.from_state %}
+              {% set t = trigger.to_state %}
+              {% set bad = ['unavailable', 'unknown'] %}
+              {{ f is not none and t is not none
+                 and f.state not in bad and t.state not in bad
+                 and (f.state != t.state
+                      or f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')) }}
         sequence:
-          # A real slot boundary always applies — this is the natural end
-          # of any manual override (override = silence between slot triggers).
+          # Eine Slot-Grenze beendet jede manuelle Änderung.
           - condition: state
             entity_id: !input window_sensor
             state:
@@ -462,13 +182,9 @@ actions:
           - condition: trigger
             id: "fenster_zu"
         sequence:
-          # This automation does not handle sensor jitter. It needs to be
-          # handled on sensor side
-          #
-          # Only restore the schedule temperature if nobody manually changed
-          # the setpoint while the window was open. If the current thermostat
-          # temperature no longer matches the frost setpoint, a manual override
-          # happened -> leave it alone until the next slot boundary.
+          # Nur zurückstellen, wenn während des Lüftens niemand den Sollwert
+          # geändert hat. Weicht er vom Frostschutz ab, war es eine manuelle
+          # Änderung -> bis zur nächsten Slot-Grenze in Ruhe lassen.
           - condition: template
             value_template: >-
               {{ state_attr(_climate, 'temperature') | float(-1)
@@ -485,9 +201,7 @@ actions:
             data:
               temperature: "{{ _target_temp }}"
 
-    # ── Default: Fenster auf / HA Start / Manueller Trigger /  ─────────────────
-    # Catches HA start, manual UI trigger, and any other unhandled trigger.
-    # _target_temp takes account for live window state.
+    # ── Default: Fenster auf / HA Start / Auto-Modus / Manuell ─────────────
     default:
       - action: system_log.write
         data:

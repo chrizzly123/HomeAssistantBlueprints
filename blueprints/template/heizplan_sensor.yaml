@@ -1,0 +1,270 @@
+# Ablage: config/blueprints/template/heizplan_sensor.yaml
+#
+# Stellt einen Zeitplan als Sensor bereit: Zustand = Solltemperatur laut
+# Zeitplan. Der Sensor setzt selbst nichts, er rechnet nur. Geschrieben wird
+# ausschließlich von der Automation "Heizungssteuerung mit Fenstererkennung".
+#
+# Nutzung (z. B. in einem Package):
+#
+# template:
+#   - use_blueprint:
+#       path: heizplan_sensor.yaml
+#       input:
+#         name: Wohnzimmer Heizplan
+#         slot1_begin_time: "06:00:00"
+#         slot1_temp: 21
+#         slot2_begin_time: "22:00:00"
+#         slot2_temp: 18
+#     unique_id: wohnzimmer_heizplan
+#
+# Mehrere Räume können denselben Sensor nutzen.
+
+blueprint:
+  name: Heizplan als Sensor
+  source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/heizplan_sensor.yaml
+  description: >
+    Zeitplan mit bis zu 8 Slots. Der Zustand des Sensors ist die
+    Solltemperatur des zuletzt begonnenen Slots; vor dem ersten Slot des Tages
+    gilt der letzte Slot des Vortags. Slots mit 0 °C sind deaktiviert. Ohne
+    aktive Slots ist der Sensor "unbekannt". Das Attribut aktiv_seit enthält
+    den Beginn des aktiven Slots als Zeitstempel mit Datum.
+  domain: template
+  input:
+    name:
+      name: Name des Sensors
+      description: Anzeigename und Basis für die Entity-ID (z. B. Wohnzimmer Heizplan).
+      default: "Heizplan"
+      selector:
+        text:
+
+    slot_1:
+      name: "Slot 1"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot1_begin_time:
+          name: "Slot 1 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot1_temp:
+          name: "Slot 1 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    slot_2:
+      name: "Slot 2"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot2_begin_time:
+          name: "Slot 2 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot2_temp:
+          name: "Slot 2 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+    slot_3:
+      name: "Slot 3"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot3_begin_time:
+          name: "Slot 3 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot3_temp:
+          name: "Slot 3 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+    slot_4:
+      name: "Slot 4"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot4_begin_time:
+          name: "Slot 4 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot4_temp:
+          name: "Slot 4 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+    slot_5:
+      name: "Slot 5"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot5_begin_time:
+          name: "Slot 5 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot5_temp:
+          name: "Slot 5 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+    slot_6:
+      name: "Slot 6"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot6_begin_time:
+          name: "Slot 6 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot6_temp:
+          name: "Slot 6 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+    slot_7:
+      name: "Slot 7"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot7_begin_time:
+          name: "Slot 7 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot7_temp:
+          name: "Slot 7 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+    slot_8:
+      name: "Slot 8"
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        slot8_begin_time:
+          name: "Slot 8 – Beginn"
+          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
+          default: "00:00:00"
+          selector:
+            time: {}
+        slot8_temp:
+          name: "Slot 8 – Solltemperatur"
+          description: "0 °C bedeutet: Slot deaktiviert."
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 35
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+# Blueprint-Inputs sind keine Template-Variablen, daher hier exponieren.
+# Jeder Eintrag: [Beginn, Temperatur].
+variables:
+  _slots_raw:
+    - [!input slot1_begin_time, !input slot1_temp]
+    - [!input slot2_begin_time, !input slot2_temp]
+    - [!input slot3_begin_time, !input slot3_temp]
+    - [!input slot4_begin_time, !input slot4_temp]
+    - [!input slot5_begin_time, !input slot5_temp]
+    - [!input slot6_begin_time, !input slot6_temp]
+    - [!input slot7_begin_time, !input slot7_temp]
+    - [!input slot8_begin_time, !input slot8_temp]
+
+# Templates mit now() werden zu Beginn jeder Minute neu berechnet. Der Zustand
+# ändert sich nur an echten Slot-Grenzen; ungenutzte Slots (0 °C) erzeugen
+# keine Ereignisse, die "Geister-Trigger" um Mitternacht entfallen.
+sensor:
+  - name: !input name
+    unit_of_measurement: "°C"
+    device_class: temperature
+    icon: mdi:calendar-clock
+    state: >-
+      {% set now_hms = now().strftime('%H:%M:%S') %}
+      {% set slots = _slots_raw | selectattr('1', 'gt', 0) | sort(attribute='0') | list %}
+      {% set active = slots | selectattr('0', '<=', now_hms) | list %}
+      {% if active %}
+        {{ active[-1][1] | float }}
+      {% elif slots %}
+        {{ slots[-1][1] | float }}
+      {% else %}
+        {{ none }}
+      {% endif %}
+    attributes:
+      # Zeitpunkt (mit Datum), an dem der aktive Slot begonnen hat. Ändert
+      # sich an jeder Slot-Grenze, auch bei nur einem Slot oder wenn zwei
+      # aufeinanderfolgende Slots dieselbe Temperatur haben. Die Automation
+      # nutzt das, um manuelle Änderungen zu beenden.
+      aktiv_seit: >-
+        {% set now_hms = now().strftime('%H:%M:%S') %}
+        {% set slots = _slots_raw | selectattr('1', 'gt', 0) | sort(attribute='0') | list %}
+        {% set active = slots | selectattr('0', '<=', now_hms) | list %}
+        {% if active %}
+          {{ today_at(active[-1][0]).isoformat() }}
+        {% elif slots %}
+          {{ (today_at(slots[-1][0]) - timedelta(days=1)).isoformat() }}
+        {% else %}
+          {{ none }}
+        {% endif %}
