@@ -61,7 +61,7 @@ class HALoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep=deep)
 
 
-HALoader.add_constructor("!input", lambda l, n: Input(l.construct_scalar(n)))
+HALoader.add_constructor("!input", lambda loader, node: Input(loader.construct_scalar(node)))
 
 
 def _generic(loader, suffix, node):  # !secret, !include, !env_var, ...
@@ -160,16 +160,10 @@ def check_header(bp: dict, path: pathlib.Path, root: pathlib.Path, report: Repor
 
     ha = bp.get("homeassistant")
     min_version = ha.get("min_version") if isinstance(ha, dict) else None
-    if min_version is None:  # optional: only validated when present
-        pass
-    elif not isinstance(min_version, str):
-        report.add(
-            "error", path,
-            f"min_version muss ein String in Anführungszeichen sein (gelesen: {min_version!r}; "
-            "z. B. 2024.10 würde als Zahl 2024.1 interpretiert)",
-        )
-    elif not MIN_VERSION_RE.match(min_version):
-        report.add("error", path, f"min_version '{min_version}' muss das Format JJJJ.M.P haben (alle Teile Pflicht)")
+    if min_version is not None and not (isinstance(min_version, str) and MIN_VERSION_RE.match(min_version)):
+        # optional, but if present it must be a quoted string like "2024.10.0"
+        # (unquoted 2024.10 is read as the number 2024.1)
+        report.add("error", path, f"min_version {min_version!r} muss ein String im Format \"JJJJ.M.P\" sein")
 
     if not bp.get("source_url"):
         report.add("warning", path, "blueprint.source_url fehlt (ermöglicht Updates über die UI)")
