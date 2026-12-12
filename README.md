@@ -13,12 +13,11 @@ Beide Blueprints arbeiten zusammen: `auto_climate` stellt den Modus `auto` berei
 
 ## Entwicklung
 
-CI prüft jeden Push und PR mit `yamllint` und `scripts/validate_blueprints.py`. Lokal:
+CI prüft jeden Push und PR mit `yamllint`. Lokal:
 
 ```sh
-pip install yamllint pyyaml jinja2
+pip install yamllint
 yamllint -c .yamllint blueprints
-python scripts/validate_blueprints.py blueprints
 ```
 
 ## Lizenz
