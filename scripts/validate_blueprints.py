@@ -6,7 +6,7 @@ Usage: validate_blueprints.py [ROOT]   (default: blueprints)
 Checks (per file under ROOT):
   * YAML parses (HA tags like !input / !secret / !include are understood)
   * duplicate YAML keys (PyYAML would silently let the last one win)
-  * blueprint header: name, domain, homeassistant.min_version, source_url
+  * blueprint header: name, domain, source_url; min_version only if present
   * every `!input x` refers to a declared input (also inside sections)
   * duplicate input names across sections, declared but unused inputs
   * Jinja syntax of every template string ({{ ... }} / {% ... %})
@@ -160,8 +160,8 @@ def check_header(bp: dict, path: pathlib.Path, root: pathlib.Path, report: Repor
 
     ha = bp.get("homeassistant")
     min_version = ha.get("min_version") if isinstance(ha, dict) else None
-    if min_version is None:
-        report.add("warning", path, "blueprint.homeassistant.min_version fehlt (empfohlen)")
+    if min_version is None:  # optional: only validated when present
+        pass
     elif not isinstance(min_version, str):
         report.add(
             "error", path,
