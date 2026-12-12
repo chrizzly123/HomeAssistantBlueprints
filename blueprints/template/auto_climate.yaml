@@ -23,6 +23,7 @@
 
 blueprint:
   name: Climate mit virtuellem Auto-Modus
+  source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/auto_climate.yaml
   description: >
     Wrapper um ein Heizkörperthermostat (off/heat). Ergänzt einen virtuellen
     HVAC-Modus "auto", damit eigene Automationen nur dann zeitgesteuert die
