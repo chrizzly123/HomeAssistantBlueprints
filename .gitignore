@@ -13,8 +13,6 @@
 !.github/
 !.yamllint
 !scripts/
-!tests/
-!requirements-ci.txt
 
 # Python
 __pycache__/
