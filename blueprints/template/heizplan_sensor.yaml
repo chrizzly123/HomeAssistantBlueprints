@@ -26,8 +26,8 @@ blueprint:
     Zeitplan mit bis zu 8 Slots. Der Zustand des Sensors ist die
     Solltemperatur des zuletzt begonnenen Slots; vor dem ersten Slot des Tages
     gilt der letzte Slot des Vortags. Slots mit 0 °C sind deaktiviert. Ohne
-    aktive Slots ist der Sensor "unbekannt". Attribute: aktiv_seit,
-    naechster_wechsel, naechste_temperatur.
+    aktive Slots ist der Sensor "unbekannt". Attribute: aktiv_seit und
+    naechster_wechsel (Zeitstempel mit Datum), naechste_temperatur.
   domain: template
   input:
     name:
@@ -253,17 +253,18 @@ sensor:
         {{ none }}
       {% endif %}
     attributes:
-      # Beginn des aktiven Slots. Ändert sich an jeder Slot-Grenze, auch wenn
-      # zwei aufeinanderfolgende Slots dieselbe Temperatur haben. Die
-      # Automation nutzt das, um manuelle Änderungen zu beenden.
+      # Zeitpunkt (mit Datum), an dem der aktive Slot begonnen hat. Ändert
+      # sich an jeder Slot-Grenze, auch bei nur einem Slot oder wenn zwei
+      # aufeinanderfolgende Slots dieselbe Temperatur haben. Die Automation
+      # nutzt das, um manuelle Änderungen zu beenden.
       aktiv_seit: >-
         {% set now_hms = now().strftime('%H:%M:%S') %}
         {% set slots = _slots_raw | selectattr('1', 'gt', 0) | sort(attribute='0') | list %}
         {% set active = slots | selectattr('0', '<=', now_hms) | list %}
         {% if active %}
-          {{ active[-1][0][:5] }}
+          {{ today_at(active[-1][0]).isoformat() }}
         {% elif slots %}
-          {{ slots[-1][0][:5] }}
+          {{ (today_at(slots[-1][0]) - timedelta(days=1)).isoformat() }}
         {% else %}
           {{ none }}
         {% endif %}
@@ -271,8 +272,13 @@ sensor:
         {% set now_hms = now().strftime('%H:%M:%S') %}
         {% set slots = _slots_raw | selectattr('1', 'gt', 0) | sort(attribute='0') | list %}
         {% set later = slots | selectattr('0', '>', now_hms) | list %}
-        {% set nxt = later[0] if later else (slots[0] if slots else none) %}
-        {{ nxt[0][:5] if nxt else none }}
+        {% if later %}
+          {{ today_at(later[0][0]).isoformat() }}
+        {% elif slots %}
+          {{ (today_at(slots[0][0]) + timedelta(days=1)).isoformat() }}
+        {% else %}
+          {{ none }}
+        {% endif %}
       naechste_temperatur: >-
         {% set now_hms = now().strftime('%H:%M:%S') %}
         {% set slots = _slots_raw | selectattr('1', 'gt', 0) | sort(attribute='0') | list %}
