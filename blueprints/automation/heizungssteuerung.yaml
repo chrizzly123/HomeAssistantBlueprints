@@ -1,5 +1,6 @@
 blueprint:
   name: "Heizungssteuerung mit Fenstererkennung"
+  source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/automation/heizungssteuerung.yaml
   description: >-
     Zeitgesteuerte Heizungssteuerung mit automatischer Fenster-offen-Pausierung
     über einen Sensor. Der Sensor sollte bzgl. Flickering abgesichert sein.
