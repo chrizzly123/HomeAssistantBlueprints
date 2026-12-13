@@ -8,10 +8,11 @@ blueprint:
     schreibt.
     Nur aktiv, wenn das Thermostat im Auto-Modus ist.
     Bei offenem Fenster gilt immer der Frostschutz, auch wenn der Heizplan
-    unbekannt ist. Ist das Fenster zu und der Heizplan unbekannt, passiert nichts.
+    unbekannt ist. Ist das Fenster zu und der Heizplan unbekannt, bleibt der
+    Sollwert unverändert und es wird eine Warnung ins Log geschrieben.
     Manuelle Änderungen (physisch oder per UI) bleiben bis zur nächsten
-    Slot-Grenze erhalten. Der Fenstersensor sollte gegen Flackern abgesichert
-    sein.
+    Block-Grenze im Zeitplan erhalten. Der Fenstersensor sollte gegen
+    Flackern abgesichert sein.
   domain: automation
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
@@ -100,7 +101,7 @@ variables:
 # ── Trigger ───────────────────────────────────────────────────────────────────
 triggers:
   # Jede Änderung am Heizplan-Sensor, auch an Attributen. Ob es eine echte
-  # Slot-Grenze war, prüft der Zeitplan-Zweig.
+  # Block-Grenze war, prüft der Zeitplan-Zweig.
   - trigger: state
     entity_id: !input schedule_sensor
     id: "zeitplan"
@@ -136,16 +137,27 @@ actions:
       entity_id: !input climate_entity
     options:
       hvac_mode: "auto"
-  # Guard: do nothing if window is closed and the schedule has no value
-  - condition: template
-    value_template: "{{ _target_temp != 'none' }}"
+  # Guard: Fenster zu und Heizplan ohne Wert (Block ohne temperature, Lücke
+  # im Zeitplan) -> Warnung ins Log, nichts ändern.
+  - if:
+      - condition: template
+        value_template: "{{ _target_temp == 'none' }}"
+    then:
+      - action: system_log.write
+        data:
+          message: >-
+            Heizungssteuerung [{{ _climate }}]:
+            Heizplan {{ _schedule_sensor }} hat keinen Wert
+            ({{ states(_schedule_sensor) }}) -> keine Änderung
+          level: warning
+      - stop: "Heizplan ohne Wert"
 
   - choose:
       # ── Zeitplan ──────────────────────────────────────────────────────────
       - conditions:
           - condition: trigger
             id: "zeitplan"
-          # Nur echte Wechsel: Temperatur oder aktiver Slot (aktiv_seit) hat
+          # Nur echte Wechsel: Temperatur oder aktiver Block (aktiv_seit) hat
           # sich geändert. Übergänge von/zu unavailable/unknown (Neustart,
           # Template-Reload) zählen nicht, damit manuelle Änderungen nicht
           # überschrieben werden. Den Neustart fängt ha_start ab.
@@ -159,7 +171,7 @@ actions:
                  and (f.state != t.state
                       or f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')) }}
         sequence:
-          # Eine Slot-Grenze beendet jede manuelle Änderung.
+          # Eine Block-Grenze beendet jede manuelle Änderung.
           - condition: state
             entity_id: !input window_sensor
             state:
@@ -185,7 +197,7 @@ actions:
         sequence:
           # Nur zurückstellen, wenn während des Lüftens niemand den Sollwert
           # geändert hat. Weicht er vom Frostschutz ab, war es eine manuelle
-          # Änderung -> bis zur nächsten Slot-Grenze in Ruhe lassen.
+          # Änderung -> bis zur nächsten Block-Grenze in Ruhe lassen.
           - condition: template
             value_template: >-
               {{ state_attr(_climate, 'temperature') | float(-1)

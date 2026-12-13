@@ -53,6 +53,7 @@ blueprint:
     Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
     Block-Grenze. Ein Blockwechsel um Mitternacht ohne Temperaturänderung
     zählt nicht, damit geteilte Nachtblöcke manuelle Änderungen nicht beenden.
+    Eine Änderung am gerade aktiven Block im Zeitplan zählt als Grenze.
   domain: template
   input:
     name:
@@ -95,7 +96,9 @@ sensor:
       # Zeitpunkt der letzten echten Block-Grenze (next_event des Zeitplans
       # hat sich geändert). Die Automation beendet daran manuelle Änderungen.
       # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
-      # ein Wechsel um 00:00 ohne Temperaturänderung.
+      # ein Blockwechsel um 00:00 ohne Temperaturänderung. Wird der gerade
+      # aktive Block im Zeitplan bearbeitet, ändert sich next_event ebenfalls;
+      # das zählt als Grenze und beendet manuelle Änderungen.
       aktiv_seit: >-
         {% set prev = this.attributes.get('aktiv_seit') %}
         {% set f = trigger.get('from_state') %}
@@ -103,8 +106,14 @@ sensor:
         {% set bad = ['unavailable', 'unknown'] %}
         {% set grenze = f is not none and t is not none
              and f.state not in bad and t.state not in bad
-             and f.attributes.get('next_event') != t.attributes.get('next_event')
-             and not (now().strftime('%H:%M') == '00:00'
-                      and f.state == t.state
-                      and f.attributes.get('temperature') == t.attributes.get('temperature')) %}
+             and f.attributes.get('next_event') != t.attributes.get('next_event') %}
+        {% if grenze %}
+          {# Endete der vorherige Block um Mitternacht und bleibt alles gleich,
+             ist es nur ein geteilter Nachtblock. #}
+          {% set ende = f.attributes.get('next_event') %}
+          {% set ende = as_local(as_datetime(ende) if ende is string else ende) if ende else none %}
+          {% set grenze = not (ende is not none and ende.strftime('%H:%M') == '00:00'
+                               and f.state == t.state
+                               and f.attributes.get('temperature') == t.attributes.get('temperature')) %}
+        {% endif %}
         {{ now().isoformat() if grenze or not prev else prev }}
