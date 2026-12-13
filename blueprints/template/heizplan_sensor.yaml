@@ -48,13 +48,11 @@ blueprint:
   name: Heizplan als Sensor
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/heizplan_sensor.yaml
   description: >
-    Liest die Solltemperatur aus dem aktiven Block eines Zeitplan-Helfers
-    (Attribut aus "Zusätzliche Daten", Standard: temperature). Außerhalb von
-    Blöcken gilt die optionale Ersatztemperatur, sonst ist der Sensor
-    "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
-    Block-Grenze. Ein Blockwechsel um Mitternacht ohne Temperaturänderung zählt
-    nicht als Grenze, damit geteilte Nachtblöcke manuelle Änderungen nicht
-    beenden.
+    Liest die Solltemperatur aus dem Attribut "temperature" (zusätzliche Daten)
+    des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
+    Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
+    Block-Grenze. Ein Blockwechsel um Mitternacht ohne Temperaturänderung
+    zählt nicht, damit geteilte Nachtblöcke manuelle Änderungen nicht beenden.
   domain: template
   input:
     name:
@@ -66,96 +64,47 @@ blueprint:
 
     schedule:
       name: Zeitplan
-      description: Zeitplan-Helfer (schedule) mit der Solltemperatur in den zusätzlichen Daten jedes Blocks.
+      description: Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen Daten jedes Blocks.
       selector:
         entity:
           filter:
             - domain: schedule
 
-    data_key:
-      name: Name des Temperatur-Attributs
-      description: Schlüssel in den zusätzlichen Daten der Blöcke.
-      default: "temperature"
-      selector:
-        text:
-
-    fallback_temp:
-      name: Ersatztemperatur außerhalb von Blöcken
-      description: >-
-        Gilt, wenn gerade kein Block aktiv ist. 0 °C bedeutet: keine
-        Ersatztemperatur, der Sensor ist dann "unbekannt".
-      default: 0
-      selector:
-        number:
-          min: 0
-          max: 35
-          step: 0.5
-          unit_of_measurement: "°C"
-          mode: slider
-
-# Blueprint-Inputs sind keine Template-Variablen, daher hier exponieren.
 variables:
   _schedule: !input schedule
-  _data_key: !input data_key
-  _fallback: !input fallback_temp
 
-# Zustandsbasiert (ohne Trigger): Der Sensor wird neu berechnet, sobald sich
-# der Zeitplan ändert. Den vorherigen Stand liest er über "this".
+# Triggerbasiert: Zustand und Attribute überstehen Neustarts. Neustart und
+# Template-Reload berechnen nur den Zustand neu, ohne Block-Grenze.
+triggers:
+  - trigger: state
+    entity_id: !input schedule
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: event_template_reloaded
+
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:calendar-clock
     state: >-
-      {% set t = state_attr(_schedule, _data_key) %}
-      {% if is_state(_schedule, 'on') and is_number(t) %}
-        {{ t | float }}
-      {% elif is_state(_schedule, 'off') and _fallback | float(0) > 0 %}
-        {{ _fallback | float }}
-      {% else %}
-        {{ none }}
-      {% endif %}
+      {% set t = state_attr(_schedule, 'temperature') %}
+      {{ t | float if is_state(_schedule, 'on') and is_number(t) else none }}
     attributes:
-      zeitplan: "{{ _schedule }}"
-      # Nächster Wechsel laut Zeitplan. Ändert sich an jeder Block-Grenze
-      # (und wenn der Zeitplan bearbeitet wird). Dient aktiv_seit als Merker.
-      # Ist der Zeitplan kurz nicht verfügbar (Neuladen), bleibt der alte Wert.
-      naechster_wechsel: >-
-        {% set ne = state_attr(_schedule, 'next_event') %}
-        {% if ne is none %}
-          {{ this.attributes.get('naechster_wechsel') }}
-        {% else %}
-          {{ ne if ne is string else ne.isoformat() }}
-        {% endif %}
-      # Zeitpunkt der letzten echten Block-Grenze. Die Automation nutzt das,
-      # um manuelle Änderungen zu beenden. Nicht gezählt werden:
-      # - Nichtverfügbarkeit / Neuladen des Zeitplans (next_event fehlt)
-      # - Blockwechsel um 00:00 ohne Temperaturänderung (geteilte Nachtblöcke)
-      # Nach einem HA-Neustart beginnt der Wert neu; den Neustart fängt die
-      # Automation über ihren eigenen Trigger ab.
+      # Zeitpunkt der letzten echten Block-Grenze (next_event des Zeitplans
+      # hat sich geändert). Die Automation beendet daran manuelle Änderungen.
+      # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
+      # ein Wechsel um 00:00 ohne Temperaturänderung.
       aktiv_seit: >-
-        {% set ne = state_attr(_schedule, 'next_event') %}
-        {% set ne = none if ne is none else (ne if ne is string else ne.isoformat()) %}
-        {% set prev_ne = this.attributes.get('naechster_wechsel') %}
-        {% set prev_since = this.attributes.get('aktiv_seit') %}
-        {% set t = state_attr(_schedule, _data_key) %}
-        {% if is_state(_schedule, 'on') and is_number(t) %}
-          {% set new_temp = t | float %}
-        {% elif is_state(_schedule, 'off') and _fallback | float(0) > 0 %}
-          {% set new_temp = _fallback | float %}
-        {% else %}
-          {% set new_temp = none %}
-        {% endif %}
-        {% set prev_temp = this.state | float(none) %}
-        {% if ne is none %}
-          {{ prev_since }}
-        {% elif prev_ne is none or prev_since is none %}
-          {{ now().isoformat() }}
-        {% elif ne == prev_ne %}
-          {{ prev_since }}
-        {% elif now().hour == 0 and now().minute == 0
-                and new_temp is not none and new_temp == prev_temp %}
-          {{ prev_since }}
-        {% else %}
-          {{ now().isoformat() }}
-        {% endif %}
+        {% set prev = this.attributes.get('aktiv_seit') %}
+        {% set f = trigger.get('from_state') %}
+        {% set t = trigger.get('to_state') %}
+        {% set bad = ['unavailable', 'unknown'] %}
+        {% set grenze = f is not none and t is not none
+             and f.state not in bad and t.state not in bad
+             and f.attributes.get('next_event') != t.attributes.get('next_event')
+             and not (now().strftime('%H:%M') == '00:00'
+                      and f.state == t.state
+                      and f.attributes.get('temperature') == t.attributes.get('temperature')) %}
+        {{ now().isoformat() if grenze or not prev else prev }}
