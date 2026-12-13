@@ -41,8 +41,9 @@ blueprint:
         schedule_sensor:
           name: "Heizplan-Sensor"
           description: >-
-            Sensor aus dem Blueprint "Heizplan als Sensor". Sein Zustand ist
-            die Solltemperatur laut Zeitplan.
+            Sensor aus dem Blueprint "Heizplan als Sensor" (liest einen
+            Zeitplan-Helfer). Sein Zustand ist die Solltemperatur laut
+            Zeitplan, das Attribut aktiv_seit markiert Block-Grenzen.
           selector:
             entity:
               filter:
