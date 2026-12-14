@@ -12,7 +12,9 @@ blueprint:
     Sollwert unverändert und es wird eine Warnung ins Log geschrieben.
     Manuelle Änderungen (physisch oder per UI) bleiben bis zur nächsten
     Block-Grenze im Zeitplan erhalten. Der Zeitplan sollte die Woche
-    lückenlos abdecken; jeder Eintritt in eine Lücke erzeugt eine Warnung.
+    lückenlos abdecken: Jeder Trigger während einer Lücke erzeugt eine
+    Warnung, und wird das Fenster in einer Lücke geschlossen, bleibt der
+    Frostschutz bis zum nächsten Block stehen.
     Der Fenstersensor sollte gegen Flackern abgesichert sein.
   domain: automation
   input:
@@ -167,12 +169,14 @@ actions:
           # Zahlenwerten. Übergänge von/zu unknown/unavailable (Lücke,
           # Neustart, Template-Reload) zählen nicht, damit manuelle
           # Änderungen nicht überschrieben werden. Den Neustart fängt
-          # ha_start ab.
+          # ha_start ab. Ohne aktiv_seit im alten Zustand (z. B. unavailable
+          # beim Template-Reload) ist der Wechsel nicht beurteilbar.
           - condition: template
             value_template: >-
               {% set f = trigger.from_state %}
               {% set t = trigger.to_state %}
               {{ f is not none and t is not none and is_number(t.state)
+                 and f.attributes.get('aktiv_seit') is not none
                  and (f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')
                       or (is_number(f.state) and f.state != t.state)) }}
           # Eine Block-Grenze beendet jede manuelle Änderung.

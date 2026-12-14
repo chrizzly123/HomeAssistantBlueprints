@@ -12,7 +12,10 @@
 #   temperature: 21
 #
 # Der Zeitplan sollte die Woche lückenlos abdecken. Nachtblöcke über
-# Mitternacht werden geteilt (22:00–24:00 und 00:00–06:00).
+# Mitternacht werden geteilt (22:00–24:00 und 00:00–06:00); dieser Wechsel
+# um Mitternacht zählt nicht als Grenze. Aneinandergrenzende Blöcke tagsüber
+# mit gleicher Temperatur (z. B. 06–12 und 12–22, beide 21 °C) zählen
+# dagegen als Grenze und beenden manuelle Änderungen.
 #
 # Alternativ per YAML (z. B. in einem Package). YAML-Zeitpläne lassen sich im
 # UI nicht bearbeiten; nach Änderungen "Zeitpläne neu laden" ausführen.
@@ -48,6 +51,8 @@ blueprint:
   name: Heizplan als Sensor
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/heizplan_sensor.yaml
   description: >
+    Ab Version mit PR #7: Zeitplan-Helfer statt eigener Slots, alte
+    Slot-Einträge müssen umgestellt werden (siehe README).
     Liest die Solltemperatur aus dem Attribut "temperature" (zusätzliche Daten)
     des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
     Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
@@ -111,11 +116,14 @@ sensor:
              and f.state not in bad and t.state not in bad
              and f.attributes.get('next_event') != t.attributes.get('next_event') %}
         {% if grenze %}
-          {# Endete der vorherige Block um Mitternacht und bleibt alles gleich,
-             ist es nur ein geteilter Nachtblock. #}
+          {# Ist der vorherige Block gerade um Mitternacht abgelaufen und
+             bleibt alles gleich, ist es nur ein geteilter Nachtblock.
+             "Abgelaufen" (now >= Ende) trennt das von einer Bearbeitung,
+             die einen Block bis 24:00 tagsüber kürzt. #}
           {% set ende = f.attributes.get('next_event') %}
           {% set ende = as_local(as_datetime(ende) if ende is string else ende) if ende else none %}
           {% set grenze = not (ende is not none and ende.strftime('%H:%M') == '00:00'
+                               and now() >= ende
                                and f.state == t.state
                                and f.attributes.get('temperature') == t.attributes.get('temperature')) %}
         {% endif %}
