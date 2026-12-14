@@ -119,8 +119,7 @@ sensor:
              "Abgelaufen" (now >= Ende) trennt das von einer Bearbeitung,
              die einen Block bis 24:00 tagsüber kürzt. #}
           {% set ende = f.attributes.get('next_event') %}
-          {% set ende = as_local(as_datetime(ende) if ende is string else ende) if ende else none %}
-          {% set grenze = not (ende is not none and ende.strftime('%H:%M') == '00:00'
+          {% set grenze = not (ende and ende.hour == 0 and ende.minute == 0
                                and now() >= ende
                                and f.state == t.state
                                and f.attributes.get('temperature') == t.attributes.get('temperature')) %}

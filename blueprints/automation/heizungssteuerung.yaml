@@ -79,32 +79,20 @@ variables:
   _window_sensor: !input window_sensor
   _schedule_sensor: !input schedule_sensor
 
-  # Solltemperatur laut Heizplan, oder 'none', wenn der Sensor keinen Wert hat.
-  _schedule_temp: >-
-    {% set s = states(_schedule_sensor) %}
-    {{ s | float if is_number(s) else 'none' }}
-
-  # Endgültige Solltemperatur. Ein offenes Fenster gewinnt immer.
-  # Bei Fenster-Triggern zählt der Zustand zum Auslösezeitpunkt
-  # (trigger.to_state), sonst der aktuelle Zustand des Sensors.
+  # Endgültige Solltemperatur, oder none, wenn der Heizplan keinen Wert hat.
+  # Ein offenes Fenster gewinnt immer. Bei Fenster-Triggern zählt der Zustand
+  # zum Auslösezeitpunkt (trigger.to_state), sonst der aktuelle Zustand.
   _target_temp: >-
-    {% if trigger.id in ['fenster_auf', 'fenster_zu'] %}
-      {% set window_on = trigger.to_state.state == 'on' %}
-    {% else %}
-      {% set window_on = is_state(_window_sensor, 'on') %}
-    {% endif %}
-    {% if window_on %}
-      {{ _frost }}
-    {% elif _schedule_temp == 'none' %}
-      none
-    {% else %}
-      {{ _schedule_temp | float }}
-    {% endif %}
+    {% set window_on = trigger.to_state.state == 'on'
+         if trigger.id in ['fenster_auf', 'fenster_zu']
+         else is_state(_window_sensor, 'on') %}
+    {% set s = states(_schedule_sensor) %}
+    {{ _frost if window_on else (s | float if is_number(s) else none) }}
 
 # ── Trigger ───────────────────────────────────────────────────────────────────
 triggers:
   # Jede Änderung am Heizplan-Sensor, auch an Attributen. Ob es eine echte
-  # Block-Grenze war, prüft der Zeitplan-Zweig.
+  # Block-Grenze war, prüfen die Bedingungen unten.
   - trigger: state
     entity_id: !input schedule_sensor
     id: "zeitplan"
@@ -119,12 +107,12 @@ triggers:
     to: "off"
     id: "fenster_zu"
 
-  # Nach dem Start den Sollwert laut Heizplan setzen (Default-Zweig).
+  # Nach dem Start den Sollwert laut Heizplan setzen.
   - trigger: homeassistant
     event: start
     id: "ha_start"
 
-  # Wechsel in den Auto-Modus setzt den Sollwert laut Heizplan (Default-Zweig).
+  # Wechsel in den Auto-Modus setzt den Sollwert laut Heizplan.
   - trigger: climate.hvac_mode_changed
     target:
       entity_id: !input climate_entity
@@ -133,18 +121,19 @@ triggers:
     id: "auto_mode_enabled"
 
 # ── Aktionen ──────────────────────────────────────────────────────────────────
+# Gesetzt wird immer derselbe Wert (_target_temp). Die Bedingungen entscheiden
+# nur, ob gesetzt wird.
 actions:
-  # Guard: nur im Auto-Modus
+  # Nur im Auto-Modus.
   - condition: climate.is_hvac_mode
     target:
       entity_id: !input climate_entity
     options:
       hvac_mode: "auto"
-  # Guard: Fenster zu und Heizplan ohne Wert (Block ohne temperature, Lücke
-  # im Zeitplan) -> Warnung ins Log, nichts ändern.
-  - if:
-      - condition: template
-        value_template: "{{ _target_temp == 'none' }}"
+
+  # Fenster zu und Heizplan ohne Wert (Block ohne temperature, Lücke im
+  # Zeitplan): Warnung ins Log, nichts ändern.
+  - if: "{{ _target_temp is none }}"
     then:
       - action: system_log.write
         data:
@@ -155,93 +144,44 @@ actions:
           level: warning
       - stop: "Heizplan ohne Wert"
 
-  - choose:
-      # ── Zeitplan ──────────────────────────────────────────────────────────
-      # Im Zweig steht nur die Trigger-ID. Die Prüfung auf eine echte
-      # Grenze steht in der sequence: Ist sie falsch, endet der Lauf dort,
-      # statt in den Default-Zweig zu fallen und den Sollwert zu setzen.
-      - conditions:
+  - or:
+      # Fenster auf, HA-Start und Auto-Modus setzen immer.
+      - condition: trigger
+        id: ["fenster_auf", "ha_start", "auto_mode_enabled"]
+
+      # Zeitplan: nur an echten Grenzen und nicht bei offenem Fenster. Eine
+      # Grenze beendet jede manuelle Änderung.
+      # Grenze: aktiv_seit hat sich geändert (Block-Wechsel, auch aus einer
+      # Lücke heraus) oder die Temperatur zwischen zwei Zahlenwerten.
+      # Übergänge von/zu unknown/unavailable (Lücke, Neustart,
+      # Template-Reload) zählen nicht, damit manuelle Änderungen nicht
+      # überschrieben werden; den Neustart fängt ha_start ab. Ohne aktiv_seit
+      # im alten Zustand (z. B. unavailable beim Template-Reload) ist der
+      # Wechsel nicht beurteilbar.
+      - and:
           - condition: trigger
             id: "zeitplan"
-        sequence:
-          # Nur echte Grenzen: aktiv_seit hat sich geändert (Block-Wechsel,
-          # auch aus einer Lücke heraus) oder die Temperatur zwischen zwei
-          # Zahlenwerten. Übergänge von/zu unknown/unavailable (Lücke,
-          # Neustart, Template-Reload) zählen nicht, damit manuelle
-          # Änderungen nicht überschrieben werden. Den Neustart fängt
-          # ha_start ab. Ohne aktiv_seit im alten Zustand (z. B. unavailable
-          # beim Template-Reload) ist der Wechsel nicht beurteilbar.
-          - condition: template
-            value_template: >-
-              {% set f = trigger.from_state %}
-              {% set t = trigger.to_state %}
-              {{ f is not none and t is not none and is_number(t.state)
-                 and f.attributes.get('aktiv_seit') is not none
-                 and (f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')
-                      or (is_number(f.state) and f.state != t.state)) }}
-          # Eine Block-Grenze beendet jede manuelle Änderung.
-          - condition: state
-            entity_id: !input window_sensor
-            state:
-              - "off"
-              - "unavailable"
-              - "unknown"
-          - action: system_log.write
-            data:
-              message: >-
-                Heizungssteuerung [{{ _climate }}]:
-                Zeitplan -> Sollwert {{ _target_temp }}°C
-              level: info
-          - action: climate.set_temperature
-            target:
-              entity_id: !input climate_entity
-            data:
-              temperature: "{{ _target_temp }}"
+          - >-
+            {% set f = trigger.from_state %}
+            {% set t = trigger.to_state %}
+            {{ f is not none and t is not none and is_number(t.state)
+               and f.attributes.get('aktiv_seit') is not none
+               and (f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')
+                    or (is_number(f.state) and f.state != t.state)) }}
+          - "{{ not is_state(_window_sensor, 'on') }}"
 
-      # ── Fenster zu ────────────────────────────────────────────────────────
-      - conditions:
+      # Fenster zu: nur zurückstellen, wenn während des Lüftens niemand den
+      # Sollwert geändert hat. Weicht er vom Frostschutz ab, war es eine
+      # manuelle Änderung -> bis zur nächsten Block-Grenze in Ruhe lassen.
+      - and:
           - condition: trigger
             id: "fenster_zu"
-        sequence:
-          # Nur zurückstellen, wenn während des Lüftens niemand den Sollwert
-          # geändert hat. Weicht er vom Frostschutz ab, war es eine manuelle
-          # Änderung -> bis zur nächsten Block-Grenze in Ruhe lassen.
-          - condition: template
-            value_template: >-
-              {{ state_attr(_climate, 'temperature') | float(-1)
-                 == _frost | float }}
-          - action: system_log.write
-            data:
-              message: >-
-                Heizungssteuerung [{{ _climate }}]:
-                Fenster zu -> Sollwert {{ _target_temp }}°C
-              level: info
-          - action: climate.set_temperature
-            target:
-              entity_id: !input climate_entity
-            data:
-              temperature: "{{ _target_temp }}"
+          - "{{ state_attr(_climate, 'temperature') | float(-1) == _frost | float }}"
 
-    # ── Default: Fenster auf / HA Start / Auto-Modus / Manuell ─────────────
-    default:
-      - action: system_log.write
-        data:
-          message: >-
-            Heizungssteuerung [{{ _climate }}]:
-            {% if trigger.id == 'fenster_auf' %}
-              Fenster offen erkannt -> Frostschutz {{ _target_temp }}°C
-            {% elif trigger.id == 'auto_mode_enabled' %}
-              Auto-Modus aktiviert -> Sollwert {{ _target_temp }}°C
-            {% elif trigger.id == 'ha_start' %}
-              HA Start -> Sollwert {{ _target_temp }}°C
-            {% else %}
-              Default -> Sollwert {{ _target_temp }}°C
-            {% endif %}
-          level: info
-      - action: climate.set_temperature
-        target:
-          entity_id: !input climate_entity
-        data:
-          temperature: "{{ _target_temp }}"
+  - action: climate.set_temperature
+    target:
+      entity_id: !input climate_entity
+    data:
+      temperature: "{{ _target_temp }}"
 
 mode: queued
