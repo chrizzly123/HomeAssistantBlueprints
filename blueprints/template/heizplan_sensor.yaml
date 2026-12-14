@@ -53,7 +53,8 @@ blueprint:
     Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
     Block-Grenze. Ein Blockwechsel um Mitternacht ohne Temperaturänderung
     zählt nicht, damit geteilte Nachtblöcke manuelle Änderungen nicht beenden.
-    Eine Änderung am gerade aktiven Block im Zeitplan zählt als Grenze.
+    Bearbeitungen des Zeitplans, die den nächsten Wechsel verschieben oder
+    die Temperatur des aktiven Blocks ändern, wirken wie eine Grenze.
   domain: template
   input:
     name:
@@ -96,9 +97,11 @@ sensor:
       # Zeitpunkt der letzten echten Block-Grenze (next_event des Zeitplans
       # hat sich geändert). Die Automation beendet daran manuelle Änderungen.
       # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
-      # ein Blockwechsel um 00:00 ohne Temperaturänderung. Wird der gerade
-      # aktive Block im Zeitplan bearbeitet, ändert sich next_event ebenfalls;
-      # das zählt als Grenze und beendet manuelle Änderungen.
+      # ein Blockwechsel um 00:00 ohne Temperaturänderung (HA meldet das Ende
+      # eines Blocks bis 24:00 als next_event = 00:00 des Folgetags).
+      # Jede Bearbeitung des Zeitplans, die next_event verschiebt, zählt als
+      # Grenze und beendet manuelle Änderungen. Eine geänderte Temperatur
+      # des aktiven Blocks ändert den Zustand und wirkt ebenso.
       aktiv_seit: >-
         {% set prev = this.attributes.get('aktiv_seit') %}
         {% set f = trigger.get('from_state') %}

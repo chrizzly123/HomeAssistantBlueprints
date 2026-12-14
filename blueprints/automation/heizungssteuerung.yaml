@@ -11,8 +11,9 @@ blueprint:
     unbekannt ist. Ist das Fenster zu und der Heizplan unbekannt, bleibt der
     Sollwert unverändert und es wird eine Warnung ins Log geschrieben.
     Manuelle Änderungen (physisch oder per UI) bleiben bis zur nächsten
-    Block-Grenze im Zeitplan erhalten. Der Fenstersensor sollte gegen
-    Flackern abgesichert sein.
+    Block-Grenze im Zeitplan erhalten. Der Zeitplan sollte die Woche
+    lückenlos abdecken; jeder Eintritt in eine Lücke erzeugt eine Warnung.
+    Der Fenstersensor sollte gegen Flackern abgesichert sein.
   domain: automation
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
@@ -154,23 +155,26 @@ actions:
 
   - choose:
       # ── Zeitplan ──────────────────────────────────────────────────────────
+      # Im Zweig steht nur die Trigger-ID. Die Prüfung auf eine echte
+      # Grenze steht in der sequence: Ist sie falsch, endet der Lauf dort,
+      # statt in den Default-Zweig zu fallen und den Sollwert zu setzen.
       - conditions:
           - condition: trigger
             id: "zeitplan"
-          # Nur echte Wechsel: Temperatur oder aktiver Block (aktiv_seit) hat
-          # sich geändert. Übergänge von/zu unavailable/unknown (Neustart,
-          # Template-Reload) zählen nicht, damit manuelle Änderungen nicht
-          # überschrieben werden. Den Neustart fängt ha_start ab.
+        sequence:
+          # Nur echte Grenzen: aktiv_seit hat sich geändert (Block-Wechsel,
+          # auch aus einer Lücke heraus) oder die Temperatur zwischen zwei
+          # Zahlenwerten. Übergänge von/zu unknown/unavailable (Lücke,
+          # Neustart, Template-Reload) zählen nicht, damit manuelle
+          # Änderungen nicht überschrieben werden. Den Neustart fängt
+          # ha_start ab.
           - condition: template
             value_template: >-
               {% set f = trigger.from_state %}
               {% set t = trigger.to_state %}
-              {% set bad = ['unavailable', 'unknown'] %}
-              {{ f is not none and t is not none
-                 and f.state not in bad and t.state not in bad
-                 and (f.state != t.state
-                      or f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')) }}
-        sequence:
+              {{ f is not none and t is not none and is_number(t.state)
+                 and (f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')
+                      or (is_number(f.state) and f.state != t.state)) }}
           # Eine Block-Grenze beendet jede manuelle Änderung.
           - condition: state
             entity_id: !input window_sensor
