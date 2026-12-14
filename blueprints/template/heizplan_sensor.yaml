@@ -51,8 +51,6 @@ blueprint:
   name: Heizplan als Sensor
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/heizplan_sensor.yaml
   description: >
-    Ab Version mit PR #7: Zeitplan-Helfer statt eigener Slots, alte
-    Slot-Einträge müssen umgestellt werden (siehe README).
     Liest die Solltemperatur aus dem Attribut "temperature" (zusätzliche Daten)
     des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
     Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten

@@ -12,10 +12,6 @@ Blueprints für Home Assistant (Heizungssteuerung, virtueller Auto-Modus für Cl
 
 Die Blueprints arbeiten zusammen: `auto_climate` stellt den Modus `auto` bereit, `heizplan_sensor` liefert die Solltemperatur aus einem Zeitplan-Helfer (Wochenplan im UI oder per YAML), `heizungssteuerung` schreibt sie, solange `auto` aktiv ist.
 
-### Umstieg Heizplan-Sensor auf Zeitplan-Helfer
-
-`heizplan_sensor` liest seit [#7](https://github.com/chrizzly123/HomeAssistantBlueprints/pull/7) einen Zeitplan-Helfer (`schedule`) statt eigener Slots. Bestehende `use_blueprint`-Einträge mit `slotN_begin_time`/`slotN_temp` laufen nicht mehr durch die Prüfung: Plan in einen Zeitplan-Helfer übertragen (Temperatur als `temperature` in den zusätzlichen Daten jedes Blocks) und den Input `schedule` setzen.
-
 ## Entwicklung
 
 CI prüft jeden Push und PR mit `yamllint`. Lokal:
