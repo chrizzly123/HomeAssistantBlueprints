@@ -119,12 +119,12 @@ triggers:
     to: "off"
     id: "fenster_zu"
 
-  # Wakes the automation on HA start. Caught by default branch.
+  # Nach dem Start den Sollwert laut Heizplan setzen (Default-Zweig).
   - trigger: homeassistant
     event: start
     id: "ha_start"
 
-  # Enabling auto mode. Caught by default branch.
+  # Wechsel in den Auto-Modus setzt den Sollwert laut Heizplan (Default-Zweig).
   - trigger: climate.hvac_mode_changed
     target:
       entity_id: !input climate_entity
@@ -134,7 +134,7 @@ triggers:
 
 # ── Aktionen ──────────────────────────────────────────────────────────────────
 actions:
-  # Guard: do nothing if not in auto mode
+  # Guard: nur im Auto-Modus
   - condition: climate.is_hvac_mode
     target:
       entity_id: !input climate_entity
