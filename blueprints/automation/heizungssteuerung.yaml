@@ -83,11 +83,19 @@ variables:
   # Ein offenes Fenster gewinnt immer. Bei Fenster-Triggern zählt der Zustand
   # zum Auslösezeitpunkt (trigger.to_state), sonst der aktuelle Zustand.
   _target_temp: >-
-    {% set window_on = trigger.to_state.state == 'on'
-         if trigger.id in ['fenster_auf', 'fenster_zu']
-         else is_state(_window_sensor, 'on') %}
-    {% set s = states(_schedule_sensor) %}
-    {{ _frost if window_on else (s | float if is_number(s) else none) }}
+    {% if trigger.id in ['fenster_auf', 'fenster_zu'] %}
+      {% set window_on = trigger.to_state.state == 'on' %}
+    {% else %}
+      {% set window_on = is_state(_window_sensor, 'on') %}
+    {% endif %}
+    {% set plan = states(_schedule_sensor) %}
+    {% if window_on %}
+      {{ _frost }}
+    {% elif is_number(plan) %}
+      {{ plan | float }}
+    {% else %}
+      {{ none }}
+    {% endif %}
 
 # ── Trigger ───────────────────────────────────────────────────────────────────
 triggers:
