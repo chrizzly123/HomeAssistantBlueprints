@@ -128,6 +128,16 @@ triggers:
       hvac_mode: "auto"
     id: "auto_mode_enabled"
 
+  # Thermostat wieder erreichbar (Verbindungsverlust, verspätet nach dem
+  # Start): Sollwert laut Heizplan setzen. climate.hvac_mode_changed löst bei
+  # unavailable/unknown -> auto nicht aus, daher ein eigener State-Trigger.
+  - trigger: state
+    entity_id: !input climate_entity
+    from:
+      - "unavailable"
+      - "unknown"
+    id: "thermostat_zurueck"
+
 # ── Aktionen ──────────────────────────────────────────────────────────────────
 # Gesetzt wird immer derselbe Wert (_target_temp). Die Bedingungen entscheiden
 # nur, ob gesetzt wird.
@@ -153,9 +163,10 @@ actions:
       - stop: "Heizplan ohne Wert"
 
   - or:
-      # Fenster auf, HA-Start und Auto-Modus setzen immer.
+      # Fenster auf, HA-Start, Auto-Modus und wieder erreichbares Thermostat
+      # setzen immer.
       - condition: trigger
-        id: ["fenster_auf", "ha_start", "auto_mode_enabled"]
+        id: ["fenster_auf", "ha_start", "auto_mode_enabled", "thermostat_zurueck"]
 
       # Zeitplan: nur an echten Grenzen und nicht bei offenem Fenster. Eine
       # Grenze beendet jede manuelle Änderung.
