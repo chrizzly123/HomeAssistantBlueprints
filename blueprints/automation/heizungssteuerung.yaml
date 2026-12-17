@@ -116,7 +116,10 @@ triggers:
     to: "off"
     id: "fenster_zu"
 
-  # Nach dem Start den Sollwert laut Heizplan setzen.
+  # Nach dem Start den Sollwert laut Heizplan setzen. Der Heizplan-Sensor
+  # rechnet beim selben Start-Ereignis neu; die Reihenfolge ist unbestimmt.
+  # Liest die Automation zuerst, setzt sie den wiederhergestellten Wert, und
+  # der folgende Wechsel des Sensors setzt den aktuellen (zwei Läufe im Trace).
   - trigger: homeassistant
     event: start
     id: "ha_start"

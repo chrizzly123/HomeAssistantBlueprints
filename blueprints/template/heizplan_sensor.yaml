@@ -11,6 +11,9 @@
 #
 #   temperature: 21
 #
+# Dezimalwerte mit Punkt (21.5). Mit Komma (21,5) ist der Wert Text, der
+# Sensor wird "unbekannt" und die Automation warnt.
+#
 # Der Zeitplan sollte die Woche lückenlos abdecken. Nachtblöcke über
 # Mitternacht werden geteilt (22:00–24:00 und 00:00–06:00); dieser Wechsel
 # um Mitternacht zählt nicht als Grenze. Aneinandergrenzende Blöcke tagsüber
