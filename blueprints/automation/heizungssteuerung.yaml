@@ -141,6 +141,11 @@ triggers:
     from:
       - "unavailable"
       - "unknown"
+    # Nur in einen echten Modus; Wechsel zwischen unavailable und unknown
+    # (z. B. beim Start mit spätem Thermostat) sind kein Wiederkommen.
+    not_to:
+      - "unavailable"
+      - "unknown"
     id: "thermostat_zurueck"
 
 # ── Aktionen ──────────────────────────────────────────────────────────────────

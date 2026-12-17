@@ -108,6 +108,9 @@ sensor:
       # Jede Bearbeitung des Zeitplans, die next_event verschiebt, zählt als
       # Grenze und beendet manuelle Änderungen. Eine geänderte Temperatur
       # des aktiven Blocks ändert den Zustand und wirkt ebenso.
+      # Liegt eine Grenze in der Zeit, in der HA aus ist, bleibt der alte
+      # Wert stehen (der Start ist keine Grenze); den Sollwert setzt dann
+      # ha_start in der Automation.
       aktiv_seit: >-
         {% set prev = this.attributes.get('aktiv_seit') %}
         {% set f = trigger.get('from_state') %}
