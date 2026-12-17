@@ -8,10 +8,15 @@ blueprint:
     schreibt.
     Nur aktiv, wenn das Thermostat im Auto-Modus ist.
     Bei offenem Fenster gilt immer der Frostschutz, auch wenn der Heizplan
-    unbekannt ist. Ist das Fenster zu und der Heizplan unbekannt, passiert nichts.
+    unbekannt ist. Ist das Fenster zu und der Heizplan unbekannt, bleibt der
+    Sollwert unverändert und es wird eine Warnung ins Log geschrieben.
     Manuelle Änderungen (physisch oder per UI) bleiben bis zur nächsten
-    Slot-Grenze erhalten. Der Fenstersensor sollte gegen Flackern abgesichert
-    sein.
+    Block-Grenze im Zeitplan erhalten; HA-Start und ein wieder erreichbares
+    Thermostat setzen ebenfalls den Plan. Der Zeitplan sollte die Woche
+    lückenlos abdecken: Jeder Trigger während einer Lücke erzeugt eine
+    Warnung, und wird das Fenster in einer Lücke geschlossen, bleibt der
+    Frostschutz bis zum nächsten Block stehen.
+    Der Fenstersensor sollte gegen Flackern abgesichert sein.
   domain: automation
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
@@ -41,8 +46,9 @@ blueprint:
         schedule_sensor:
           name: "Heizplan-Sensor"
           description: >-
-            Sensor aus dem Blueprint "Heizplan als Sensor". Sein Zustand ist
-            die Solltemperatur laut Zeitplan.
+            Sensor aus dem Blueprint "Heizplan als Sensor" (liest einen
+            Zeitplan-Helfer). Sein Zustand ist die Solltemperatur laut
+            Zeitplan, das Attribut aktiv_seit markiert Block-Grenzen.
           selector:
             entity:
               filter:
@@ -74,32 +80,28 @@ variables:
   _window_sensor: !input window_sensor
   _schedule_sensor: !input schedule_sensor
 
-  # Solltemperatur laut Heizplan, oder 'none', wenn der Sensor keinen Wert hat.
-  _schedule_temp: >-
-    {% set s = states(_schedule_sensor) %}
-    {{ s | float if is_number(s) else 'none' }}
-
-  # Endgültige Solltemperatur. Ein offenes Fenster gewinnt immer.
-  # Bei Fenster-Triggern zählt der Zustand zum Auslösezeitpunkt
-  # (trigger.to_state), sonst der aktuelle Zustand des Sensors.
+  # Endgültige Solltemperatur, oder none, wenn der Heizplan keinen Wert hat.
+  # Ein offenes Fenster gewinnt immer. Bei Fenster-Triggern zählt der Zustand
+  # zum Auslösezeitpunkt (trigger.to_state), sonst der aktuelle Zustand.
   _target_temp: >-
     {% if trigger.id in ['fenster_auf', 'fenster_zu'] %}
       {% set window_on = trigger.to_state.state == 'on' %}
     {% else %}
       {% set window_on = is_state(_window_sensor, 'on') %}
     {% endif %}
+    {% set plan = states(_schedule_sensor) %}
     {% if window_on %}
       {{ _frost }}
-    {% elif _schedule_temp == 'none' %}
-      none
+    {% elif is_number(plan) %}
+      {{ plan | float }}
     {% else %}
-      {{ _schedule_temp | float }}
+      {{ none }}
     {% endif %}
 
 # ── Trigger ───────────────────────────────────────────────────────────────────
 triggers:
   # Jede Änderung am Heizplan-Sensor, auch an Attributen. Ob es eine echte
-  # Slot-Grenze war, prüft der Zeitplan-Zweig.
+  # Block-Grenze war, prüfen die Bedingungen unten.
   - trigger: state
     entity_id: !input schedule_sensor
     id: "zeitplan"
@@ -114,12 +116,15 @@ triggers:
     to: "off"
     id: "fenster_zu"
 
-  # Wakes the automation on HA start. Caught by default branch.
+  # Nach dem Start den Sollwert laut Heizplan setzen. Der Heizplan-Sensor
+  # rechnet beim selben Start-Ereignis neu; die Reihenfolge ist unbestimmt.
+  # Liest die Automation zuerst, setzt sie den wiederhergestellten Wert, und
+  # der folgende Wechsel des Sensors setzt den aktuellen (zwei Läufe im Trace).
   - trigger: homeassistant
     event: start
     id: "ha_start"
 
-  # Enabling auto mode. Caught by default branch.
+  # Wechsel in den Auto-Modus setzt den Sollwert laut Heizplan.
   - trigger: climate.hvac_mode_changed
     target:
       entity_id: !input climate_entity
@@ -127,100 +132,98 @@ triggers:
       hvac_mode: "auto"
     id: "auto_mode_enabled"
 
+  # Thermostat wieder erreichbar (Verbindungsverlust, verspätet nach dem
+  # Start): Sollwert laut Heizplan setzen. climate.hvac_mode_changed löst bei
+  # unavailable/unknown -> auto nicht aus, daher ein eigener State-Trigger.
+  # Auch ein kurzer Ausfall beendet damit manuelle Änderungen.
+  - trigger: state
+    entity_id: !input climate_entity
+    from:
+      - "unavailable"
+      - "unknown"
+    # Nur in einen echten Modus; Wechsel zwischen unavailable und unknown
+    # (z. B. beim Start mit spätem Thermostat) sind kein Wiederkommen.
+    not_to:
+      - "unavailable"
+      - "unknown"
+    id: "thermostat_zurueck"
+
 # ── Aktionen ──────────────────────────────────────────────────────────────────
+# Gesetzt wird immer derselbe Wert (_target_temp). Die Bedingungen entscheiden
+# nur, ob gesetzt wird.
 actions:
-  # Guard: do nothing if not in auto mode
+  # Nur im Auto-Modus.
   - condition: climate.is_hvac_mode
     target:
       entity_id: !input climate_entity
     options:
       hvac_mode: "auto"
-  # Guard: do nothing if window is closed and the schedule has no value
-  - condition: template
-    value_template: "{{ _target_temp != 'none' }}"
 
-  - choose:
-      # ── Zeitplan ──────────────────────────────────────────────────────────
-      - conditions:
+  # Fenster zu und Heizplan ohne Wert (Block ohne temperature, Lücke im
+  # Zeitplan): Warnung ins Log, nichts ändern.
+  - if: "{{ _target_temp is none }}"
+    then:
+      # Keine Warnung, wenn der Sensor unavailable ist: Das ist beim
+      # Template-Reload kurz der Fall. Template- und YAML-Fehler, die ihn
+      # dauerhaft unavailable machen, meldet HA selbst im Log.
+      - if: "{{ not is_state(_schedule_sensor, 'unavailable') }}"
+        then:
+          - action: system_log.write
+            data:
+              message: >-
+                Heizungssteuerung [{{ _climate }}]:
+                Heizplan {{ _schedule_sensor }} hat keinen Wert
+                ({{ states(_schedule_sensor) }}) -> keine Änderung
+              level: warning
+      - stop: "Heizplan ohne Wert"
+
+  - or:
+      # Fenster auf, HA-Start und Auto-Modus setzen immer.
+      - condition: trigger
+        id: ["fenster_auf", "ha_start", "auto_mode_enabled"]
+
+      # Thermostat wieder erreichbar: setzt, außer beim Template-Reload. Dabei
+      # schreibt HA für den Wrapper kurz einen Platzhalter "unavailable" mit
+      # restored: true. Ein echter Ausfall des Thermostats (availability des
+      # Wrappers) hat dieses Attribut nicht.
+      - and:
+          - condition: trigger
+            id: "thermostat_zurueck"
+          - "{{ not trigger.from_state.attributes.get('restored', false) }}"
+
+      # Zeitplan: nur an echten Grenzen und nicht bei offenem Fenster. Eine
+      # Grenze beendet jede manuelle Änderung.
+      # Grenze: aktiv_seit hat sich geändert (Block-Wechsel, auch aus einer
+      # Lücke heraus) oder die Temperatur zwischen zwei Zahlenwerten.
+      # Übergänge von/zu unknown/unavailable (Lücke, Neustart,
+      # Template-Reload) zählen nicht, damit manuelle Änderungen nicht
+      # überschrieben werden; den Neustart fängt ha_start ab. Ohne aktiv_seit
+      # im alten Zustand (z. B. unavailable beim Template-Reload) ist der
+      # Wechsel nicht beurteilbar.
+      - and:
           - condition: trigger
             id: "zeitplan"
-          # Nur echte Wechsel: Temperatur oder aktiver Slot (aktiv_seit) hat
-          # sich geändert. Übergänge von/zu unavailable/unknown (Neustart,
-          # Template-Reload) zählen nicht, damit manuelle Änderungen nicht
-          # überschrieben werden. Den Neustart fängt ha_start ab.
-          - condition: template
-            value_template: >-
-              {% set f = trigger.from_state %}
-              {% set t = trigger.to_state %}
-              {% set bad = ['unavailable', 'unknown'] %}
-              {{ f is not none and t is not none
-                 and f.state not in bad and t.state not in bad
-                 and (f.state != t.state
-                      or f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')) }}
-        sequence:
-          # Eine Slot-Grenze beendet jede manuelle Änderung.
-          - condition: state
-            entity_id: !input window_sensor
-            state:
-              - "off"
-              - "unavailable"
-              - "unknown"
-          - action: system_log.write
-            data:
-              message: >-
-                Heizungssteuerung [{{ _climate }}]:
-                Zeitplan -> Sollwert {{ _target_temp }}°C
-              level: info
-          - action: climate.set_temperature
-            target:
-              entity_id: !input climate_entity
-            data:
-              temperature: "{{ _target_temp }}"
+          - >-
+            {% set f = trigger.from_state %}
+            {% set t = trigger.to_state %}
+            {{ f is not none and t is not none and is_number(t.state)
+               and f.attributes.get('aktiv_seit') is not none
+               and (f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit')
+                    or (is_number(f.state) and f.state != t.state)) }}
+          - "{{ not is_state(_window_sensor, 'on') }}"
 
-      # ── Fenster zu ────────────────────────────────────────────────────────
-      - conditions:
+      # Fenster zu: nur zurückstellen, wenn während des Lüftens niemand den
+      # Sollwert geändert hat. Weicht er vom Frostschutz ab, war es eine
+      # manuelle Änderung -> bis zur nächsten Block-Grenze in Ruhe lassen.
+      - and:
           - condition: trigger
             id: "fenster_zu"
-        sequence:
-          # Nur zurückstellen, wenn während des Lüftens niemand den Sollwert
-          # geändert hat. Weicht er vom Frostschutz ab, war es eine manuelle
-          # Änderung -> bis zur nächsten Slot-Grenze in Ruhe lassen.
-          - condition: template
-            value_template: >-
-              {{ state_attr(_climate, 'temperature') | float(-1)
-                 == _frost | float }}
-          - action: system_log.write
-            data:
-              message: >-
-                Heizungssteuerung [{{ _climate }}]:
-                Fenster zu -> Sollwert {{ _target_temp }}°C
-              level: info
-          - action: climate.set_temperature
-            target:
-              entity_id: !input climate_entity
-            data:
-              temperature: "{{ _target_temp }}"
+          - "{{ state_attr(_climate, 'temperature') | float(-1) == _frost | float }}"
 
-    # ── Default: Fenster auf / HA Start / Auto-Modus / Manuell ─────────────
-    default:
-      - action: system_log.write
-        data:
-          message: >-
-            Heizungssteuerung [{{ _climate }}]:
-            {% if trigger.id == 'fenster_auf' %}
-              Fenster offen erkannt -> Frostschutz {{ _target_temp }}°C
-            {% elif trigger.id == 'auto_mode_enabled' %}
-              Auto-Modus aktiviert -> Sollwert {{ _target_temp }}°C
-            {% elif trigger.id == 'ha_start' %}
-              HA Start -> Sollwert {{ _target_temp }}°C
-            {% else %}
-              Default -> Sollwert {{ _target_temp }}°C
-            {% endif %}
-          level: info
-      - action: climate.set_temperature
-        target:
-          entity_id: !input climate_entity
-        data:
-          temperature: "{{ _target_temp }}"
+  - action: climate.set_temperature
+    target:
+      entity_id: !input climate_entity
+    data:
+      temperature: "{{ _target_temp }}"
 
 mode: queued

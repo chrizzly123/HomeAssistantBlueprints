@@ -1,33 +1,66 @@
 # Ablage: config/blueprints/template/heizplan_sensor.yaml
 #
-# Stellt einen Zeitplan als Sensor bereit: Zustand = Solltemperatur laut
-# Zeitplan. Der Sensor setzt selbst nichts, er rechnet nur. Geschrieben wird
-# ausschließlich von der Automation "Heizungssteuerung mit Fenstererkennung".
+# Stellt einen Zeitplan-Helfer (schedule) als Sensor bereit: Zustand =
+# Solltemperatur laut Zeitplan. Der Sensor setzt selbst nichts, er rechnet nur.
+# Geschrieben wird ausschließlich von der Automation "Heizungssteuerung mit
+# Fenstererkennung".
 #
-# Nutzung (z. B. in einem Package):
+# Der Wochenplan wird im Zeitplan-Helfer gepflegt (Einstellungen > Geräte &
+# Dienste > Helfer > Zeitplan). Jeder Block bekommt unter "Zusätzliche Daten"
+# die Solltemperatur, z. B.:
+#
+#   temperature: 21
+#
+# Dezimalwerte mit Punkt (21.5). Mit Komma (21,5) ist der Wert Text, der
+# Sensor wird "unbekannt" und die Automation warnt.
+#
+# Der Zeitplan sollte die Woche lückenlos abdecken. Nachtblöcke über
+# Mitternacht werden geteilt (22:00–24:00 und 00:00–06:00); dieser Wechsel
+# um Mitternacht zählt nicht als Grenze. Aneinandergrenzende Blöcke tagsüber
+# mit gleicher Temperatur (z. B. 06–12 und 12–22, beide 21 °C) zählen
+# dagegen als Grenze und beenden manuelle Änderungen.
+#
+# Alternativ per YAML (z. B. in einem Package). YAML-Zeitpläne lassen sich im
+# UI nicht bearbeiten; nach Änderungen "Zeitpläne neu laden" ausführen.
+#
+# schedule:
+#   heizplan_wohnzimmer:
+#     name: Heizplan Wohnzimmer
+#     monday: &werktag
+#       - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
+#       - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
+#       - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
+#     tuesday: *werktag
+#     wednesday: *werktag
+#     thursday: *werktag
+#     friday: *werktag
+#     saturday: &wochenende
+#       - { from: "00:00:00", to: "08:00:00", data: { temperature: 18 } }
+#       - { from: "08:00:00", to: "23:00:00", data: { temperature: 21 } }
+#       - { from: "23:00:00", to: "24:00:00", data: { temperature: 18 } }
+#     sunday: *wochenende
 #
 # template:
 #   - use_blueprint:
 #       path: heizplan_sensor.yaml
 #       input:
 #         name: Wohnzimmer Heizplan
-#         slot1_begin_time: "06:00:00"
-#         slot1_temp: 21
-#         slot2_begin_time: "22:00:00"
-#         slot2_temp: 18
+#         schedule: schedule.heizplan_wohnzimmer
 #     unique_id: wohnzimmer_heizplan
 #
-# Mehrere Räume können denselben Sensor nutzen.
+# Mehrere Räume können denselben Zeitplan und denselben Sensor nutzen.
 
 blueprint:
   name: Heizplan als Sensor
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/heizplan_sensor.yaml
   description: >
-    Zeitplan mit bis zu 8 Slots. Der Zustand des Sensors ist die
-    Solltemperatur des zuletzt begonnenen Slots; vor dem ersten Slot des Tages
-    gilt der letzte Slot des Vortags. Slots mit 0 °C sind deaktiviert. Ohne
-    aktive Slots ist der Sensor "unbekannt". Das Attribut aktiv_seit enthält
-    den Beginn des aktiven Slots als Zeitstempel mit Datum.
+    Liest die Solltemperatur aus dem Attribut "temperature" (zusätzliche Daten)
+    des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
+    Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
+    Block-Grenze. Ein Blockwechsel um Mitternacht ohne Temperaturänderung
+    zählt nicht, damit geteilte Nachtblöcke manuelle Änderungen nicht beenden.
+    Bearbeitungen des Zeitplans, die den nächsten Wechsel verschieben oder
+    die Temperatur des aktiven Blocks ändern, wirken wie eine Grenze.
   domain: template
   input:
     name:
@@ -37,234 +70,64 @@ blueprint:
       selector:
         text:
 
-    slot_1:
-      name: "Slot 1"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot1_begin_time:
-          name: "Slot 1 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot1_temp:
-          name: "Slot 1 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-    slot_2:
-      name: "Slot 2"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot2_begin_time:
-          name: "Slot 2 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot2_temp:
-          name: "Slot 2 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
+    schedule:
+      name: Zeitplan
+      description: Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen Daten jedes Blocks.
+      selector:
+        entity:
+          filter:
+            - domain: schedule
 
-    slot_3:
-      name: "Slot 3"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot3_begin_time:
-          name: "Slot 3 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot3_temp:
-          name: "Slot 3 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_4:
-      name: "Slot 4"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot4_begin_time:
-          name: "Slot 4 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot4_temp:
-          name: "Slot 4 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_5:
-      name: "Slot 5"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot5_begin_time:
-          name: "Slot 5 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot5_temp:
-          name: "Slot 5 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_6:
-      name: "Slot 6"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot6_begin_time:
-          name: "Slot 6 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot6_temp:
-          name: "Slot 6 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_7:
-      name: "Slot 7"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot7_begin_time:
-          name: "Slot 7 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot7_temp:
-          name: "Slot 7 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-    slot_8:
-      name: "Slot 8"
-      icon: mdi:clock-outline
-      collapsed: true
-      input:
-        slot8_begin_time:
-          name: "Slot 8 – Beginn"
-          description: "Ab dieser Uhrzeit gilt die Solltemperatur dieses Slots."
-          default: "00:00:00"
-          selector:
-            time: {}
-        slot8_temp:
-          name: "Slot 8 – Solltemperatur"
-          description: "0 °C bedeutet: Slot deaktiviert."
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 35
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-
-# Blueprint-Inputs sind keine Template-Variablen, daher hier exponieren.
-# Jeder Eintrag: [Beginn, Temperatur].
 variables:
-  _slots_raw:
-    - [!input slot1_begin_time, !input slot1_temp]
-    - [!input slot2_begin_time, !input slot2_temp]
-    - [!input slot3_begin_time, !input slot3_temp]
-    - [!input slot4_begin_time, !input slot4_temp]
-    - [!input slot5_begin_time, !input slot5_temp]
-    - [!input slot6_begin_time, !input slot6_temp]
-    - [!input slot7_begin_time, !input slot7_temp]
-    - [!input slot8_begin_time, !input slot8_temp]
+  _schedule: !input schedule
 
-# Templates mit now() werden zu Beginn jeder Minute neu berechnet. Der Zustand
-# ändert sich nur an echten Slot-Grenzen; ungenutzte Slots (0 °C) erzeugen
-# keine Ereignisse, die "Geister-Trigger" um Mitternacht entfallen.
+# Triggerbasiert: Zustand und Attribute überstehen Neustarts. Neustart und
+# Template-Reload berechnen nur den Zustand neu, ohne Block-Grenze.
+triggers:
+  - trigger: state
+    entity_id: !input schedule
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: event_template_reloaded
+
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:calendar-clock
     state: >-
-      {% set now_hms = now().strftime('%H:%M:%S') %}
-      {% set slots = _slots_raw | selectattr('1', 'gt', 0) | sort(attribute='0') | list %}
-      {% set active = slots | selectattr('0', '<=', now_hms) | list %}
-      {% if active %}
-        {{ active[-1][1] | float }}
-      {% elif slots %}
-        {{ slots[-1][1] | float }}
-      {% else %}
-        {{ none }}
-      {% endif %}
+      {% set t = state_attr(_schedule, 'temperature') %}
+      {{ t | float if is_state(_schedule, 'on') and is_number(t) else none }}
     attributes:
-      # Zeitpunkt (mit Datum), an dem der aktive Slot begonnen hat. Ändert
-      # sich an jeder Slot-Grenze, auch bei nur einem Slot oder wenn zwei
-      # aufeinanderfolgende Slots dieselbe Temperatur haben. Die Automation
-      # nutzt das, um manuelle Änderungen zu beenden.
+      # Zeitpunkt der letzten echten Block-Grenze (next_event des Zeitplans
+      # hat sich geändert). Die Automation beendet daran manuelle Änderungen.
+      # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
+      # ein Blockwechsel um 00:00 ohne Temperaturänderung (HA meldet das Ende
+      # eines Blocks bis 24:00 als next_event = 00:00 des Folgetags).
+      # Jede Bearbeitung des Zeitplans, die next_event verschiebt, zählt als
+      # Grenze und beendet manuelle Änderungen. Eine geänderte Temperatur
+      # des aktiven Blocks ändert den Zustand und wirkt ebenso.
+      # Liegt eine Grenze in der Zeit, in der HA aus ist, bleibt der alte
+      # Wert stehen (der Start ist keine Grenze); den Sollwert setzt dann
+      # ha_start in der Automation.
       aktiv_seit: >-
-        {% set now_hms = now().strftime('%H:%M:%S') %}
-        {% set slots = _slots_raw | selectattr('1', 'gt', 0) | sort(attribute='0') | list %}
-        {% set active = slots | selectattr('0', '<=', now_hms) | list %}
-        {% if active %}
-          {{ today_at(active[-1][0]).isoformat() }}
-        {% elif slots %}
-          {{ (today_at(slots[-1][0]) - timedelta(days=1)).isoformat() }}
-        {% else %}
-          {{ none }}
+        {% set prev = this.attributes.get('aktiv_seit') %}
+        {% set f = trigger.get('from_state') %}
+        {% set t = trigger.get('to_state') %}
+        {% set bad = ['unavailable', 'unknown'] %}
+        {% set grenze = f is not none and t is not none
+             and f.state not in bad and t.state not in bad
+             and f.attributes.get('next_event') != t.attributes.get('next_event') %}
+        {% if grenze %}
+          {# Ist der vorherige Block gerade um Mitternacht abgelaufen und
+             bleibt alles gleich, ist es nur ein geteilter Nachtblock.
+             "Abgelaufen" (now >= Ende) trennt das von einer Bearbeitung,
+             die einen Block bis 24:00 tagsüber kürzt. #}
+          {% set ende = f.attributes.get('next_event') %}
+          {% set grenze = not (ende and ende.hour == 0 and ende.minute == 0
+                               and now() >= ende
+                               and f.state == t.state
+                               and f.attributes.get('temperature') == t.attributes.get('temperature')) %}
         {% endif %}
+        {{ now().isoformat() if grenze or not prev else prev }}
