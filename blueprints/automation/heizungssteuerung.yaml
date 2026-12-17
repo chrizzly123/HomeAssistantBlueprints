@@ -155,13 +155,18 @@ actions:
   # Zeitplan): Warnung ins Log, nichts ändern.
   - if: "{{ _target_temp is none }}"
     then:
-      - action: system_log.write
-        data:
-          message: >-
-            Heizungssteuerung [{{ _climate }}]:
-            Heizplan {{ _schedule_sensor }} hat keinen Wert
-            ({{ states(_schedule_sensor) }}) -> keine Änderung
-          level: warning
+      # Keine Warnung, wenn der Sensor unavailable ist: Das ist beim
+      # Template-Reload kurz der Fall. Template- und YAML-Fehler, die ihn
+      # dauerhaft unavailable machen, meldet HA selbst im Log.
+      - if: "{{ not is_state(_schedule_sensor, 'unavailable') }}"
+        then:
+          - action: system_log.write
+            data:
+              message: >-
+                Heizungssteuerung [{{ _climate }}]:
+                Heizplan {{ _schedule_sensor }} hat keinen Wert
+                ({{ states(_schedule_sensor) }}) -> keine Änderung
+              level: warning
       - stop: "Heizplan ohne Wert"
 
   - or:
