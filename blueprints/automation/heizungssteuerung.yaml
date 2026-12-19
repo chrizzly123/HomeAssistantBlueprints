@@ -57,20 +57,11 @@ triggers:
     entity_id: !input target_sensor
   - trigger: homeassistant
     event: start
-  - trigger: climate.hvac_mode_changed
-    target:
-      entity_id: !input climate_entity
-    options:
-      hvac_mode: "auto"
-  # climate.hvac_mode_changed löst bei unavailable/unknown -> auto nicht aus.
+  # Wechsel in den Modus "auto", auch aus unavailable/unknown (Thermostat
+  # wieder erreichbar).
   - trigger: state
     entity_id: !input climate_entity
-    from:
-      - "unavailable"
-      - "unknown"
-    not_to:
-      - "unavailable"
-      - "unknown"
+    to: "auto"
 
 actions:
   - condition: climate.is_hvac_mode
@@ -97,8 +88,7 @@ actions:
               level: warning
       - stop: "Solltemperatur ohne Wert"
 
-  - condition: template
-    value_template: "{{ state_attr(_climate, 'temperature') | float(none) != _target }}"
+  - "{{ state_attr(_climate, 'temperature') | float(none) != _target }}"
 
   - action: climate.set_temperature
     target:

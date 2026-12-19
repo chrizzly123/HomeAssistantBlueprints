@@ -63,7 +63,8 @@ blueprint:
                 - domain: climate
         schedule_sensor:
           name: "Heizplan-Sensor"
-          description: 'Sensor aus dem Blueprint "Heizplan als Sensor".'
+          description: >-
+            Sensor aus dem Blueprint "Heizplan als Sensor".
           selector:
             entity:
               filter:
@@ -73,7 +74,7 @@ blueprint:
         window_sensor:
           name: "Fenster-Sensor"
           description: >-
-            Binärer Sensor, der 'on' wird, wenn das Fenster offen ist. Empfohlen:
+            Binärer Sensor, der "on" wird, wenn das Fenster offen ist. Empfohlen:
             mit delay_off-Wrapper versehen, damit es nicht zu Flackern kommt.
           selector:
             entity:
@@ -104,28 +105,29 @@ blueprint:
 variables:
   _schedule: !input schedule_sensor
   _window: !input window_sensor
-  _climate: !input climate_entity
   _frost_temp: !input window_open_temp
   _window_open: "{{ is_state(_window, 'on') }}"
   _schedule_down: "{{ is_state(_schedule, 'unavailable') }}"
   _schedule_temp: "{{ states(_schedule) | float(none) }}"
   _block: "{{ state_attr(_schedule, 'aktiv_seit') }}"
   _restart: "{{ trigger.get('id') == 'start' }}"
-  _actual: "{{ state_attr(_climate, 'temperature') | float(none) }}"
-  # Neuer Sollwert am Thermostat, der eine manuelle Änderung sein kann:
-  # jede Änderung im Modus "auto" außer dem Wiederkommen aus
-  # unavailable/unknown, egal ob vom Gerät, aus der Oberfläche oder aus einer
-  # anderen Automation. Der Kontext taugt nicht zur Unterscheidung: HA ordnet
-  # ihn nur Rückmeldungen innerhalb von 5 s zu, und Automationen mit Zeit-
-  # oder Start-Trigger haben kein parent_id. Ob der Wert nur das Echo eines
-  # eigenen Schreibvorgangs ist, prüft der Sensor gegen Sollwert und vorher.
+  # Vom Thermostat gemeldeter Sollwert, nur beim Thermostat-Trigger.
+  _reported: >-
+    {{ trigger.to_state.attributes.get('temperature') | float(none)
+       if trigger.get('id') == 'thermostat' and trigger.to_state else none }}
+  # Gemeldeter Sollwert, der eine manuelle Änderung sein kann: jede Änderung,
+  # während das Thermostat vorher und nachher im Modus "auto" ist, egal ob vom
+  # Gerät, aus der Oberfläche oder aus einer anderen Automation. Wechsel aus
+  # heat/off oder unavailable/unknown zählen nicht; danach schreibt die
+  # Heizungssteuerung den Sollwert. Der Kontext taugt nicht zur
+  # Unterscheidung: HA ordnet ihn nur Rückmeldungen innerhalb von 5 s zu, und
+  # Automationen mit Zeit- oder Start-Trigger haben kein parent_id. Ob der
+  # Wert nur das Echo eines eigenen Schreibvorgangs ist, prüft der Sensor
+  # gegen Sollwert und vorher.
   _candidate: >-
-    {% set f = trigger.get('from_state') %}
-    {% set t = trigger.get('to_state') %}
-    {{ t.attributes.get('temperature')
-       if trigger.get('id') == 'thermostat' and f and t
-          and f.state not in ['unavailable', 'unknown'] and t.state == 'auto'
-          and t.attributes.get('temperature') is number
+    {{ _reported
+       if trigger.get('from_state') and trigger.from_state.state == 'auto'
+          and trigger.to_state.state == 'auto'
        else none }}
 
 # Triggerbasiert: Zustand und Attribute (gemerkte manuelle Änderung) überstehen
@@ -192,6 +194,6 @@ sensor:
           'grund': 'fenster' if _window_open else 'manuell' if manual is number else 'plan' if _schedule_temp is number else none,
           'manuell': manual,
           'block': (memo.get('block') if _schedule_down else _block) if manual is number else none,
-          'vorher': none if trigger.get('id') == 'thermostat' and _actual in [value, memo.get('vorher')]
+          'vorher': none if _reported is number and _reported in [value, memo.get('vorher')]
                     else target if value != target else memo.get('vorher'),
         } }}
