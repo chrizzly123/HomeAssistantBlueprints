@@ -30,8 +30,9 @@ blueprint:
     Solltemperatur eines Raums aus Heizplan, Fenster und manuellen Änderungen
     am Thermostat. Vorrang: Fenster offen (Frostschutz), dann eine manuelle
     Änderung bis zur nächsten Block-Grenze des Heizplans, dann der Heizplan.
-    Der Wert ist auf Schrittweite und Grenzen des Thermostats gerundet. Das
-    Attribut steuerung zeigt den Grund und die gemerkte manuelle Änderung.
+    Das Attribut steuerung zeigt den Grund und die gemerkte manuelle Änderung.
+    Temperaturen in Heizplan und Frostschutz in der Schrittweite des
+    Thermostats angeben, damit sein Echo exakt dem Sollwert entspricht.
   domain: template
   input:
     name:
@@ -95,7 +96,6 @@ blueprint:
               mode: slider
 
 variables:
-  _climate: !input climate_entity
   _heizplan: !input heizplan_sensor
   _fenster: !input window_sensor
   _frost: !input window_open_temp
@@ -103,9 +103,6 @@ variables:
   _plan: "{{ states(_heizplan) | float(none) }}"
   _block: "{{ state_attr(_heizplan, 'aktiv_seit') }}"
   _neustart: "{{ trigger.get('id') == 'start' }}"
-  _schritt: "{{ state_attr(_climate, 'target_temp_step') | float(0.5) }}"
-  _min: "{{ state_attr(_climate, 'min_temp') | float(0) }}"
-  _max: "{{ state_attr(_climate, 'max_temp') | float(100) }}"
   # Neuer Sollwert am Thermostat, der eine manuelle Änderung sein kann.
   # Ausgeschlossen sind Änderungen außerhalb von "auto", das Wiederkommen aus
   # unavailable/unknown und Änderungen aus Automationen (parent_id gesetzt,
@@ -163,9 +160,7 @@ sensor:
       {% set alt = this.attributes.get('steuerung') or {} %}
       {% set manuell = alt.get('manuell') if alt.get('block') == _block and not _neustart else none %}
       {% set manuell = _kandidat if _kandidat is number and _kandidat not in [soll, alt.get('vorher')] else manuell %}
-      {% set wert = _frost if _fenster_auf else manuell if manuell is number else _plan %}
-      {% set wert = [[((wert / _schritt) | round * _schritt) | round(2), _min] | max, _max] | min if wert is number else none %}
-      {{ wert }}
+      {{ _frost if _fenster_auf else manuell if manuell is number else _plan }}
     attributes:
       steuerung: >-
         {% set soll = this.state | float(none) %}
@@ -173,7 +168,6 @@ sensor:
         {% set manuell = alt.get('manuell') if alt.get('block') == _block and not _neustart else none %}
         {% set manuell = _kandidat if _kandidat is number and _kandidat not in [soll, alt.get('vorher')] else manuell %}
         {% set wert = _frost if _fenster_auf else manuell if manuell is number else _plan %}
-        {% set wert = [[((wert / _schritt) | round * _schritt) | round(2), _min] | max, _max] | min if wert is number else none %}
         {{ {
           'grund': 'fenster' if _fenster_auf else 'manuell' if manuell is number else 'plan' if _plan is number else none,
           'manuell': manuell,
