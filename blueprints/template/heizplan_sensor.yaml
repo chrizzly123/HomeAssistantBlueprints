@@ -70,14 +70,16 @@ blueprint:
   input:
     name:
       name: "Name des Sensors"
-      description: Anzeigename ohne Raum (z. B. Heizplan). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name.
+      description: "Anzeigename ohne Raum (z. B. Heizplan). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name."
       default: "Heizplan"
       selector:
         text:
 
     schedule:
       name: "Zeitplan"
-      description: Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen Daten jedes Blocks.
+      description: >-
+        Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen Daten
+        jedes Blocks.
       selector:
         entity:
           filter:
@@ -86,15 +88,18 @@ blueprint:
 variables:
   _schedule: !input schedule
 
-# Triggerbasiert: Zustand und Attribute überstehen Neustarts. Neustart und
-# Template-Reload berechnen nur den Zustand neu, ohne Block-Grenze.
+# Triggerbasiert: Zustand und Attribute überstehen Neustarts und
+# Template-Reloads. Der Neustart berechnet nur den Zustand neu, ohne
+# Block-Grenze. Kein Trigger auf event_template_reloaded: HA legt die
+# Entitäten nach einem Reload in Tasks an, ohne darauf zu warten. Feuert ein
+# Trigger, bevor der Sensor wieder da ist, überspringt er die
+# Wiederherstellung (TriggerEntity.async_added_to_hass), und aktiv_seit würde
+# neu gesetzt. Geänderte Inputs wirken ab der nächsten Änderung des Zeitplans.
 triggers:
   - trigger: state
     entity_id: !input schedule
   - trigger: homeassistant
     event: start
-  - trigger: event
-    event_type: event_template_reloaded
 
 sensor:
   - name: !input name

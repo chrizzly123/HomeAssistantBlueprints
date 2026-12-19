@@ -24,6 +24,12 @@
 #         window_sensor: binary_sensor.wohnzimmer_fenster
 #     unique_id: wohnzimmer_solltemperatur
 #
+# Bekannte Lücken: Geht ein Schreibvorgang verloren (Befehl scheitert oder
+# das Echo bleibt aus), laufen Sensor und Thermostat bis zur nächsten
+# Änderung auseinander, und ein Wert gleich vorher gilt bis dahin als Echo.
+# Folgen zwei Sollwerte schnell aufeinander (A -> B -> C) und kommt das Echo
+# von A erst nach C, zählt es als manuelle Änderung.
+#
 # unique_id ist nötig: Ohne sie lässt sich kein Bereich zuordnen, und beim
 # Template-Reload entfernt HA den Zustand, statt ihn als unavailable stehen
 # zu lassen.
@@ -76,8 +82,9 @@ blueprint:
         window_sensor:
           name: "Fenster-Sensor"
           description: >-
-            Binärer Sensor, der "on" wird, wenn das Fenster offen ist. Empfohlen:
-            mit delay_off-Wrapper versehen, damit es nicht zu Flackern kommt.
+            Binärer Sensor, der "on" wird, wenn das Fenster offen ist. Ist er
+            unavailable oder unknown, gilt das Fenster als zu. Empfohlen: mit
+            delay_off-Wrapper versehen, damit es nicht zu Flackern kommt.
           selector:
             entity:
               filter:
@@ -134,10 +141,15 @@ variables:
        else none }}
 
 # Triggerbasiert: Zustand und Attribute (gemerkte manuelle Änderung) überstehen
-# Neustarts und Template-Reloads.
+# Neustarts und Template-Reloads. Kein Trigger auf event_template_reloaded:
+# HA legt die Entitäten nach einem Reload in Tasks an, ohne darauf zu warten.
+# Feuert ein Trigger, bevor der Sensor wieder da ist, überspringt er die
+# Wiederherstellung (TriggerEntity.async_added_to_hass), und die gemerkte
+# Änderung wäre weg. Geänderte Inputs wirken ab dem nächsten Trigger.
 triggers:
   - trigger: state
     entity_id: !input schedule_sensor
+  # Nur Zustandswechsel des Fensters, keine Attributänderungen.
   - trigger: state
     entity_id: !input window_sensor
     to: ~
@@ -149,20 +161,20 @@ triggers:
   - trigger: homeassistant
     event: start
     id: start
-  - trigger: event
-    event_type: event_template_reloaded
 
 # Während eines Template-Reloads ist der Heizplan kurz unavailable. Ohne
 # aktiv_seit wäre die gemerkte manuelle Änderung verloren, daher bleibt der
-# Sensor dann unverändert. Das Fenster wirkt trotzdem, damit ein dauerhaft
-# kaputter Heizplan den Frostschutz nicht blockiert; die gemerkte Änderung
-# behält dabei ihren Block.
+# Sensor dann unverändert. Fenster und HA-Start wirken trotzdem: Ein dauerhaft
+# kaputter Heizplan soll weder den Frostschutz blockieren noch eine manuelle
+# Änderung über den Neustart retten. Beim Fenster behält die gemerkte
+# Änderung ihren Block.
 conditions:
-  - "{{ trigger.get('id') == 'window' or not _schedule_down }}"
+  - "{{ trigger.get('id') in ['window', 'start'] or not _schedule_down }}"
 
-# Zustand und Attribut steuerung rechnen dieselbe Entscheidung. this (der
-# bisherige Zustand) steht in variables nicht zur Verfügung, deshalb steht der
-# Block in beiden Templates.
+# Zustand und Attribut steuerung rechnen dieselbe Entscheidung; die Zeilen bis
+# zum Ergebnis müssen in beiden Templates gleich bleiben. this (der bisherige
+# Zustand) steht in variables nicht zur Verfügung, deshalb steht der Block in
+# beiden Templates.
 #
 # Echo: Die Rückmeldung eines Schreibvorgangs kommt bei schlafenden
 # Funk-Thermostaten verspätet an. Sie entspricht dem aktuellen Sollwert oder,
@@ -171,10 +183,10 @@ conditions:
 # vorher wird nur im Modus "auto" gesetzt, weil nur dann die
 # Heizungssteuerung schreibt; ohne Schreibvorgang käme kein Echo, und vorher
 # bliebe stehen. Es gilt, bis das Thermostat den aktuellen oder den
-# vorherigen Wert meldet. Danach ist auch eine Rückkehr auf den alten Wert eine manuelle
-# Änderung. Meldet es den vorherigen Wert, steht das Gerät nicht auf dem
-# Sollwert; das Löschen von vorher ändert das Attribut und löst so die
-# Heizungssteuerung aus, die den Sollwert nachschreibt.
+# vorherigen Wert meldet. Danach ist auch eine Rückkehr auf den alten Wert
+# eine manuelle Änderung. Meldet es den vorherigen Wert, steht das Gerät
+# nicht auf dem Sollwert; das Löschen von vorher ändert das Attribut und
+# löst so die Heizungssteuerung aus, die den Sollwert nachschreibt.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
@@ -183,22 +195,35 @@ sensor:
     state: >-
       {% set target = this.state | float(none) %}
       {% set memo = this.attributes.get('steuerung') or {} %}
-      {% set manual = memo.get('manuell') if (memo.get('block') == _block or _schedule_down) and not _restart else none %}
-      {% set manual = _candidate if _candidate is number and _candidate not in [target, memo.get('vorher')] else manual %}
+      {% set manual = memo.get('manuell')
+           if (memo.get('block') == _block or _schedule_down) and not _restart
+           else none %}
+      {% set manual = _candidate
+           if _candidate is number and _candidate not in [target, memo.get('vorher')]
+           else manual %}
       {% set manual = none if manual == _schedule_temp else manual %}
-      {{ _frost_temp if _window_open else manual if manual is number else _schedule_temp }}
+      {% set value = _frost_temp if _window_open else manual if manual is number else _schedule_temp %}
+      {{ value }}
     attributes:
       steuerung: >-
         {% set target = this.state | float(none) %}
         {% set memo = this.attributes.get('steuerung') or {} %}
-        {% set manual = memo.get('manuell') if (memo.get('block') == _block or _schedule_down) and not _restart else none %}
-        {% set manual = _candidate if _candidate is number and _candidate not in [target, memo.get('vorher')] else manual %}
+        {% set manual = memo.get('manuell')
+             if (memo.get('block') == _block or _schedule_down) and not _restart
+             else none %}
+        {% set manual = _candidate
+             if _candidate is number and _candidate not in [target, memo.get('vorher')]
+             else manual %}
         {% set manual = none if manual == _schedule_temp else manual %}
         {% set value = _frost_temp if _window_open else manual if manual is number else _schedule_temp %}
         {{ {
-          'grund': 'fenster' if _window_open else 'manuell' if manual is number else 'plan' if _schedule_temp is number else none,
+          'grund': 'fenster' if _window_open
+                   else 'manuell' if manual is number
+                   else 'plan' if _schedule_temp is number
+                   else none,
           'manuell': manual,
           'block': (memo.get('block') if _schedule_down else _block) if manual is number else none,
           'vorher': none if _reported is number and _reported in [value, memo.get('vorher')]
-                    else target if value != target and is_state(_climate, 'auto') else memo.get('vorher'),
+                    else target if value != target and is_state(_climate, 'auto')
+                    else memo.get('vorher'),
         } }}

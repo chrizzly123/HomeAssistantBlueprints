@@ -41,13 +41,13 @@ blueprint:
   input:
     name:
       name: "Name der Climate-Entität"
-      description: Anzeigename ohne Raum (z. B. Heizung). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name.
+      description: "Anzeigename ohne Raum (z. B. Heizung). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name."
       default: "Heizung"
       selector:
         text:
     thermostat:
       name: "Heizkörperthermostat"
-      description: Das echte Thermostat (climate) mit den Modi off und heat.
+      description: "Das echte Thermostat (climate) mit den Modi off und heat."
       selector:
         entity:
           filter:
@@ -63,7 +63,7 @@ blueprint:
             - domain: input_boolean
     humidity_sensor:
       name: "Luftfeuchtigkeitssensor (optional)"
-      description: Nur Anzeige als current_humidity, es wird nichts geregelt.
+      description: "Nur Anzeige als current_humidity, es wird nichts geregelt."
       default: ""
       selector:
         entity:
@@ -72,7 +72,7 @@ blueprint:
               device_class: humidity
     min_temp:
       name: "Minimale Solltemperatur"
-      description: Untere Grenze für den Slider im Dashboard.
+      description: "Untere Grenze für den Slider im Dashboard."
       default: 5
       selector:
         number:
@@ -83,7 +83,7 @@ blueprint:
           mode: box
     max_temp:
       name: "Maximale Solltemperatur"
-      description: Obere Grenze für den Slider im Dashboard.
+      description: "Obere Grenze für den Slider im Dashboard."
       default: 35
       selector:
         number:
@@ -94,7 +94,7 @@ blueprint:
           mode: box
     temp_step:
       name: "Schrittweite der Solltemperatur"
-      description: Schrittweite beim Einstellen (zum Beispiel 0,5 oder 1).
+      description: "Schrittweite beim Einstellen (zum Beispiel 0,5 oder 1)."
       default: 0.5
       selector:
         number:

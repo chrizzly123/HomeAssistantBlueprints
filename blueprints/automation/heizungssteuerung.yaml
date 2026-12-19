@@ -12,7 +12,7 @@ blueprint:
     eine Warnung ins Log geschrieben.
   domain: automation
   homeassistant:
-    min_version: "2026.7.0"
+    min_version: "2024.10.0"
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
     geraete:
@@ -66,11 +66,7 @@ triggers:
     to: "auto"
 
 actions:
-  - condition: climate.is_hvac_mode
-    target:
-      entity_id: !input climate_entity
-    options:
-      hvac_mode: "auto"
+  - "{{ is_state(_climate, 'auto') }}"
 
   - variables:
       _target: "{{ states(_target_sensor) | float(none) }}"
