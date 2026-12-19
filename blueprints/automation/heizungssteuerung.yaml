@@ -65,10 +65,12 @@ triggers:
     entity_id: !input climate_entity
     to: "auto"
 
-conditions:
+actions:
+  # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
+  # geprüft, ein eingereihter Lauf startet aber erst nach dem vorherigen
+  # (climate.set_temperature wartet bei Funk-Thermostaten auf das Gerät).
   - "{{ is_state(_climate, 'auto') }}"
 
-actions:
   - variables:
       _target: "{{ states(_target_sensor) | float(none) }}"
 
@@ -95,8 +97,9 @@ actions:
     data:
       temperature: "{{ _target }}"
 
-# Jeder Lauf gleicht mit dem aktuellen Stand ab; queued arbeitet Änderungen
-# in Reihenfolge ab. Solange ein Echo aussteht, schreibt ein weiterer Lauf
-# denselben Wert noch einmal; das ist harmlos.
+# Jeder Lauf liest Modus und Sollwert beim Start und gleicht mit dem aktuellen
+# Stand ab. Ein wartender Lauf reicht daher: Er übernimmt alle Änderungen, die
+# während des laufenden eintreffen; weitere Auslöser werden verworfen.
 mode: queued
+max: 2
 max_exceeded: silent
