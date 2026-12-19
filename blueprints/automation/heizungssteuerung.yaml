@@ -26,7 +26,10 @@ blueprint:
       input:
         climate_entity:
           name: "Klima-Entität (Thermostat)"
-          description: "Climate-Entität des Raums (z. B. aus 'Climate mit virtuellem Auto-Modus')."
+          description: >-
+            Climate-Entität des Raums. Sie muss den HVAC-Modus "auto" haben,
+            sonst regelt die Automation nie. Für Thermostate ohne "auto" den
+            Blueprint "Climate mit virtuellem Auto-Modus" davorschalten.
           selector:
             entity:
               filter:
@@ -37,11 +40,16 @@ blueprint:
           description: >-
             Binärer Sensor, der 'on' wird, wenn das Fenster offen ist.
             Empfohlen: mit delay_off-Wrapper versehen, damit es nicht zu
-            Flackern kommt.
+            Flackern kommt. Die Auswahl zeigt Sensoren der Klassen Fenster,
+            Tür und Öffnung.
           selector:
             entity:
               filter:
                 - domain: binary_sensor
+                  device_class:
+                    - window
+                    - door
+                    - opening
 
         schedule_sensor:
           name: "Heizplan-Sensor"
@@ -53,6 +61,8 @@ blueprint:
             entity:
               filter:
                 - domain: sensor
+                  integration: template
+                  device_class: temperature
 
     # ── Temperaturen ────────────────────────────────────────────────────────
     temperaturen:

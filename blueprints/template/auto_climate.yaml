@@ -8,18 +8,22 @@
 # Nutzung (z. B. in einem Package):
 #
 # input_boolean:
-#   wohnzimmer_heizung_auto:
-#     name: Wohnzimmer Heizung Auto
+#   wohnzimmer_heizung_automodus:
+#     name: Heizung Automodus
 #
 # template:
 #   - use_blueprint:
 #       path: auto_climate.yaml
 #       input:
-#         name: Wohnzimmer Heizung
-#         thermostat: climate.heizkoerper_wohnzimmer
-#         auto_helper: input_boolean.wohnzimmer_heizung_auto
+#         name: Heizung
+#         thermostat: climate.wohnzimmer_heizkorperthermostat
+#         auto_helper: input_boolean.wohnzimmer_heizung_automodus
 #         humidity_sensor: sensor.wohnzimmer_luftfeuchtigkeit # optional
-#         unique_id: wohnzimmer_heizung
+#     unique_id: wohnzimmer_heizung
+#
+# Der Name bleibt kurz, den Raum liefert der Bereich, dem die Entität im UI
+# zugeordnet wird. HA bildet die Entity-ID aus Bereich und Name
+# (climate.wohnzimmer_heizung).
 
 blueprint:
   name: Climate mit virtuellem Auto-Modus
@@ -37,7 +41,7 @@ blueprint:
   input:
     name:
       name: Name der Climate-Entität
-      description: Anzeigename und Basis für die Entity-ID (z. B. Wohnzimmer Heizung).
+      description: Anzeigename ohne Raum (z. B. Heizung). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name.
       default: "Heizung"
       selector:
         text:
