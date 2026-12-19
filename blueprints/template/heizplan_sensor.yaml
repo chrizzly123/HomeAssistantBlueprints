@@ -2,8 +2,7 @@
 #
 # Stellt einen Zeitplan-Helfer (schedule) als Sensor bereit: Zustand =
 # Solltemperatur laut Zeitplan. Der Sensor setzt selbst nichts, er rechnet nur.
-# Geschrieben wird ausschließlich von der Automation "Heizungssteuerung mit
-# Fenstererkennung".
+# Er ist ein Eingang des Sensors "Solltemperatur".
 #
 # Der Wochenplan wird im Zeitplan-Helfer gepflegt (Einstellungen > Geräte &
 # Dienste > Helfer > Zeitplan). Jeder Block bekommt unter "Zusätzliche Daten"
@@ -12,7 +11,7 @@
 #   temperature: 21
 #
 # Dezimalwerte mit Punkt (21.5). Mit Komma (21,5) ist der Wert Text, der
-# Sensor wird "unbekannt" und die Automation warnt.
+# Sensor wird "unbekannt" und die Heizungssteuerung warnt.
 #
 # Der Zeitplan sollte die Woche lückenlos abdecken. Nachtblöcke über
 # Mitternacht werden geteilt (22:00–24:00 und 00:00–06:00); dieser Wechsel
@@ -107,16 +106,17 @@ sensor:
       {{ t | float if is_state(_schedule, 'on') and is_number(t) else none }}
     attributes:
       # Zeitpunkt der letzten echten Block-Grenze (next_event des Zeitplans
-      # hat sich geändert). Die Automation beendet daran manuelle Änderungen.
+      # hat sich geändert). Der Sensor "Solltemperatur" beendet daran manuelle
+      # Änderungen.
       # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
       # ein Blockwechsel um 00:00 ohne Temperaturänderung (HA meldet das Ende
       # eines Blocks bis 24:00 als next_event = 00:00 des Folgetags).
       # Jede Bearbeitung des Zeitplans, die next_event verschiebt, zählt als
-      # Grenze und beendet manuelle Änderungen. Eine geänderte Temperatur
-      # des aktiven Blocks ändert den Zustand und wirkt ebenso.
+      # Grenze und beendet manuelle Änderungen, ebenso eine geänderte
+      # Temperatur des aktiven Blocks.
       # Liegt eine Grenze in der Zeit, in der HA aus ist, bleibt der alte
-      # Wert stehen (der Start ist keine Grenze); den Sollwert setzt dann
-      # ha_start in der Automation.
+      # Wert stehen (der Start ist keine Grenze); manuelle Änderungen beendet
+      # dann der Neustart im Sensor "Solltemperatur".
       aktiv_seit: >-
         {% set prev = this.attributes.get('aktiv_seit') %}
         {% set f = trigger.get('from_state') %}
@@ -124,7 +124,8 @@ sensor:
         {% set bad = ['unavailable', 'unknown'] %}
         {% set grenze = f is not none and t is not none
              and f.state not in bad and t.state not in bad
-             and f.attributes.get('next_event') != t.attributes.get('next_event') %}
+             and (f.attributes.get('next_event') != t.attributes.get('next_event')
+                  or f.attributes.get('temperature') != t.attributes.get('temperature')) %}
         {% if grenze %}
           {# Ist der vorherige Block gerade um Mitternacht abgelaufen und
              bleibt alles gleich, ist es nur ein geteilter Nachtblock.

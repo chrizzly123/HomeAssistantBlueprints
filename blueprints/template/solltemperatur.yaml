@@ -1,0 +1,170 @@
+# Ablage: config/blueprints/template/solltemperatur.yaml
+#
+# Entscheidet, welche Solltemperatur in einem Raum gilt. Der Sensor setzt
+# selbst nichts; die Automation "Heizungssteuerung" überträgt seinen Wert ins
+# Thermostat.
+#
+# Vorrang: Fenster offen > manuelle Änderung > Heizplan.
+#
+# Manuelle Änderung: ein neuer Sollwert am Thermostat im Modus "auto", direkt
+# am Gerät oder in der HA-Oberfläche. Sie gilt bis zur nächsten Block-Grenze
+# des Heizplans (Attribut aktiv_seit) oder bis zum Neustart von HA und bleibt
+# bei offenem Fenster erhalten.
+#
+# Nutzung (z. B. in einem Package):
+#
+# template:
+#   - use_blueprint:
+#       path: solltemperatur.yaml
+#       input:
+#         name: Solltemperatur
+#         climate_entity: climate.wohnzimmer_heizung
+#         heizplan_sensor: sensor.wohnzimmer_heizplan
+#         window_sensor: binary_sensor.wohnzimmer_fenster
+#     unique_id: wohnzimmer_solltemperatur
+
+blueprint:
+  name: Solltemperatur
+  source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur.yaml
+  description: >
+    Solltemperatur eines Raums aus Heizplan, Fenster und manuellen Änderungen
+    am Thermostat. Vorrang: Fenster offen (Frostschutz), dann eine manuelle
+    Änderung bis zur nächsten Block-Grenze des Heizplans, dann der Heizplan.
+    Der Wert ist auf Schrittweite und Grenzen des Thermostats gerundet. Das
+    Attribut steuerung zeigt den Grund und die gemerkte manuelle Änderung.
+  domain: template
+  input:
+    name:
+      name: Name des Sensors
+      description: Anzeigename ohne Raum (z. B. Solltemperatur). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name.
+      default: "Solltemperatur"
+      selector:
+        text:
+    climate_entity:
+      name: Klima-Entität (Thermostat)
+      description: >-
+        Dieselbe Climate-Entität wie in der Heizungssteuerung. Neue Sollwerte
+        an ihr im Modus "auto" gelten als manuelle Änderung.
+      selector:
+        entity:
+          filter:
+            - domain: climate
+    heizplan_sensor:
+      name: Heizplan-Sensor
+      description: Sensor aus dem Blueprint "Heizplan als Sensor".
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              integration: template
+              device_class: temperature
+    window_sensor:
+      name: Fenster-Sensor
+      description: >-
+        Binärer Sensor, der 'on' wird, wenn das Fenster offen ist. Empfohlen:
+        mit delay_off-Wrapper versehen, damit es nicht zu Flackern kommt.
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              device_class:
+                - window
+                - door
+                - opening
+    window_open_temp:
+      name: Frostschutz bei offenem Fenster
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 15
+          step: 0.5
+          unit_of_measurement: "°C"
+          mode: slider
+
+variables:
+  _climate: !input climate_entity
+  _heizplan: !input heizplan_sensor
+  _fenster: !input window_sensor
+  _frost: !input window_open_temp
+  _fenster_auf: "{{ is_state(_fenster, 'on') }}"
+  _plan: "{{ states(_heizplan) | float(none) }}"
+  _block: "{{ state_attr(_heizplan, 'aktiv_seit') }}"
+  _neustart: "{{ trigger.get('id') == 'start' }}"
+  _schritt: "{{ state_attr(_climate, 'target_temp_step') | float(0.5) }}"
+  _min: "{{ state_attr(_climate, 'min_temp') | float(0) }}"
+  _max: "{{ state_attr(_climate, 'max_temp') | float(100) }}"
+  # Neuer Sollwert am Thermostat, der eine manuelle Änderung sein kann.
+  # Ausgeschlossen sind Änderungen außerhalb von "auto", das Wiederkommen aus
+  # unavailable/unknown und Änderungen aus Automationen (parent_id gesetzt,
+  # darunter die Heizungssteuerung). Ob der Wert nur das Echo eines eigenen
+  # Schreibvorgangs ist, prüft der Sensor gegen seinen Zustand.
+  _kandidat: >-
+    {% set f = trigger.get('from_state') %}
+    {% set t = trigger.get('to_state') %}
+    {{ t.attributes.temperature
+       if trigger.get('id') == 'thermostat' and f and t
+          and f.state not in ['unavailable', 'unknown'] and t.state == 'auto'
+          and t.context.parent_id is none
+          and t.attributes.get('temperature') is number
+       else none }}
+
+# Triggerbasiert: Zustand und Attribute (gemerkte manuelle Änderung) überstehen
+# Neustarts und Template-Reloads.
+triggers:
+  - trigger: state
+    entity_id: !input heizplan_sensor
+  - trigger: state
+    entity_id: !input window_sensor
+    to: ~
+  - trigger: state
+    entity_id: !input climate_entity
+    attribute: temperature
+    id: thermostat
+  - trigger: homeassistant
+    event: start
+    id: start
+  - trigger: event
+    event_type: event_template_reloaded
+
+# Während eines Template-Reloads ist der Heizplan kurz unavailable. Ohne
+# aktiv_seit wäre die gemerkte manuelle Änderung verloren, daher bleibt der
+# Sensor dann unverändert.
+conditions:
+  - "{{ not is_state(_heizplan, 'unavailable') }}"
+
+# Zustand und Attribut steuerung rechnen dieselbe Entscheidung. this (der
+# bisherige Zustand) steht in variables nicht zur Verfügung, deshalb steht der
+# Block in beiden Templates.
+#
+# Echo: Die Rückmeldung eines Schreibvorgangs kommt bei schlafenden
+# Funk-Thermostaten verspätet und dann ohne Kontext an. Sie entspricht dem
+# aktuellen Sollwert oder, wenn er sich inzwischen geändert hat, dem
+# vorherigen (vorher) und ist dann keine manuelle Änderung.
+sensor:
+  - name: !input name
+    unit_of_measurement: "°C"
+    device_class: temperature
+    icon: mdi:thermostat
+    state: >-
+      {% set soll = this.state | float(none) %}
+      {% set alt = this.attributes.get('steuerung') or {} %}
+      {% set manuell = alt.get('manuell') if alt.get('block') == _block and not _neustart else none %}
+      {% set manuell = _kandidat if _kandidat is number and _kandidat not in [soll, alt.get('vorher')] else manuell %}
+      {% set wert = _frost if _fenster_auf else manuell if manuell is number else _plan %}
+      {% set wert = [[((wert / _schritt) | round * _schritt) | round(2), _min] | max, _max] | min if wert is number else none %}
+      {{ wert }}
+    attributes:
+      steuerung: >-
+        {% set soll = this.state | float(none) %}
+        {% set alt = this.attributes.get('steuerung') or {} %}
+        {% set manuell = alt.get('manuell') if alt.get('block') == _block and not _neustart else none %}
+        {% set manuell = _kandidat if _kandidat is number and _kandidat not in [soll, alt.get('vorher')] else manuell %}
+        {% set wert = _frost if _fenster_auf else manuell if manuell is number else _plan %}
+        {% set wert = [[((wert / _schritt) | round * _schritt) | round(2), _min] | max, _max] | min if wert is number else none %}
+        {{ {
+          'grund': 'fenster' if _fenster_auf else 'manuell' if manuell is number else 'plan' if _plan is number else none,
+          'manuell': manuell,
+          'block': _block if manuell is number else none,
+          'vorher': soll if wert != soll else alt.get('vorher'),
+        } }}
