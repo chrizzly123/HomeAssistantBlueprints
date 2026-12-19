@@ -28,9 +28,12 @@ blueprint:
             entity:
               filter:
                 - domain: climate
-        soll_sensor:
+        target_sensor:
           name: "Solltemperatur-Sensor"
-          description: Sensor aus dem Blueprint "Solltemperatur".
+          description: >-
+            Sensor aus dem Blueprint "Solltemperatur". Nicht den Heizplan-Sensor
+            wählen: Die Auswahl zeigt beide, ohne Solltemperatur-Sensor wirken
+            Fenster und manuelle Änderungen nicht.
           selector:
             entity:
               filter:
@@ -40,7 +43,7 @@ blueprint:
 
 variables:
   _climate: !input climate_entity
-  _soll_sensor: !input soll_sensor
+  _target_sensor: !input target_sensor
 
 # Kein Trigger auf den Sollwert des Thermostats: Eine manuelle Änderung muss
 # erst der Solltemperatur-Sensor übernehmen. Würde diese Automation direkt
@@ -51,7 +54,7 @@ triggers:
   # bei offenem Fenster ändert nur das Attribut steuerung, der Frostschutz muss
   # trotzdem wiederhergestellt werden.
   - trigger: state
-    entity_id: !input soll_sensor
+    entity_id: !input target_sensor
   - trigger: homeassistant
     event: start
   - trigger: climate.hvac_mode_changed
@@ -77,31 +80,31 @@ actions:
       hvac_mode: "auto"
 
   - variables:
-      _soll: "{{ states(_soll_sensor) | float(none) }}"
+      _target: "{{ states(_target_sensor) | float(none) }}"
 
-  - if: "{{ _soll is none }}"
+  - if: "{{ _target is none }}"
     then:
       # unavailable ist der Sensor kurz beim Template-Reload; Template- und
       # YAML-Fehler, die ihn dauerhaft unavailable machen, meldet HA selbst.
-      - if: "{{ not is_state(_soll_sensor, 'unavailable') }}"
+      - if: "{{ not is_state(_target_sensor, 'unavailable') }}"
         then:
           - action: system_log.write
             data:
               message: >-
                 Heizungssteuerung [{{ _climate }}]:
-                {{ _soll_sensor }} hat keinen Wert
-                ({{ states(_soll_sensor) }}) -> keine Änderung
+                {{ _target_sensor }} hat keinen Wert
+                ({{ states(_target_sensor) }}) -> keine Änderung
               level: warning
       - stop: "Solltemperatur ohne Wert"
 
   - condition: template
-    value_template: "{{ state_attr(_climate, 'temperature') | float(none) != _soll }}"
+    value_template: "{{ state_attr(_climate, 'temperature') | float(none) != _target }}"
 
   - action: climate.set_temperature
     target:
       entity_id: !input climate_entity
     data:
-      temperature: "{{ _soll }}"
+      temperature: "{{ _target }}"
 
 # Jeder Lauf gleicht mit dem aktuellen Stand ab; queued arbeitet Änderungen
 # in Reihenfolge ab.

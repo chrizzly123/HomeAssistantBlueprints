@@ -105,9 +105,9 @@ sensor:
       {% set t = state_attr(_schedule, 'temperature') %}
       {{ t | float if is_state(_schedule, 'on') and is_number(t) else none }}
     attributes:
-      # Zeitpunkt der letzten echten Block-Grenze (next_event des Zeitplans
-      # hat sich geändert). Der Sensor "Solltemperatur" beendet daran manuelle
-      # Änderungen.
+      # Zeitpunkt der letzten echten Block-Grenze (next_event oder Temperatur
+      # des Zeitplans hat sich geändert). Der Sensor "Solltemperatur" beendet
+      # daran manuelle Änderungen.
       # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
       # ein Blockwechsel um 00:00 ohne Temperaturänderung (HA meldet das Ende
       # eines Blocks bis 24:00 als next_event = 00:00 des Folgetags).
