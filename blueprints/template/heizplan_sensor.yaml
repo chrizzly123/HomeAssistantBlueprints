@@ -72,7 +72,9 @@ blueprint:
   input:
     name:
       name: "Name des Sensors"
-      description: "Anzeigename ohne Raum (z. B. Heizplan). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name."
+      description: >-
+        Anzeigename ohne Raum (z. B. Heizplan). Den Raum liefert der Bereich; HA
+        bildet die Entity-ID aus Bereich und Name.
       default: "Heizplan"
       selector:
         text:

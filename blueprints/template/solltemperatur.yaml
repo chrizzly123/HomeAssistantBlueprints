@@ -29,6 +29,10 @@
 # Änderung auseinander, und ein Wert gleich vorher gilt bis dahin als Echo.
 # Folgen zwei Sollwerte schnell aufeinander (A -> B -> C) und kommt das Echo
 # von A erst nach C, zählt es als manuelle Änderung.
+# Solange der Heizplan unavailable ist (Template-Reload, wenige Sekunden),
+# bleibt der Sensor stehen; eine manuelle Änderung in dieser Zeit wird nicht
+# erfasst, und Thermostat und Sensor laufen bis zur nächsten Änderung
+# auseinander.
 #
 # unique_id ist nötig: Ohne sie lässt sich kein Bereich zuordnen, und beim
 # Template-Reload entfernt HA den Zustand, statt ihn als unavailable stehen
@@ -50,7 +54,9 @@ blueprint:
   input:
     name:
       name: "Name des Sensors"
-      description: "Anzeigename ohne Raum (z. B. Solltemperatur). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name."
+      description: >-
+        Anzeigename ohne Raum (z. B. Solltemperatur). Den Raum liefert der
+        Bereich; HA bildet die Entity-ID aus Bereich und Name.
       default: "Solltemperatur"
       selector:
         text:
@@ -102,7 +108,9 @@ blueprint:
       input:
         window_open_temp:
           name: "Frostschutz bei offenem Fenster"
-          description: "Gilt, solange das Fenster offen ist, vor Heizplan und manueller Änderung."
+          description: >-
+            Gilt, solange das Fenster offen ist, vor Heizplan und manueller
+            Änderung.
           default: 5
           selector:
             number:
@@ -113,14 +121,14 @@ blueprint:
               mode: slider
 
 variables:
-  _climate: !input climate_entity
-  _schedule: !input schedule_sensor
-  _window: !input window_sensor
-  _frost_temp: !input window_open_temp
-  _window_open: "{{ is_state(_window, 'on') }}"
-  _schedule_down: "{{ is_state(_schedule, 'unavailable') }}"
-  _schedule_temp: "{{ states(_schedule) | float(none) }}"
-  _block: "{{ state_attr(_schedule, 'aktiv_seit') }}"
+  _climate_entity: !input climate_entity
+  _schedule_sensor: !input schedule_sensor
+  _window_sensor: !input window_sensor
+  _window_open_temp: !input window_open_temp
+  _window_open: "{{ is_state(_window_sensor, 'on') }}"
+  _schedule_down: "{{ is_state(_schedule_sensor, 'unavailable') }}"
+  _schedule_temp: "{{ states(_schedule_sensor) | float(none) }}"
+  _block: "{{ state_attr(_schedule_sensor, 'aktiv_seit') }}"
   _restart: "{{ trigger.get('id') == 'start' }}"
   # Vom Thermostat gemeldeter Sollwert, nur beim Thermostat-Trigger.
   _reported: >-
@@ -204,7 +212,9 @@ sensor:
            if _candidate is number and _candidate not in [target, memo.get('vorher')]
            else manual %}
       {% set manual = none if manual == _schedule_temp else manual %}
-      {% set value = _frost_temp if _window_open else manual if manual is number else _schedule_temp %}
+      {% set value = _window_open_temp if _window_open
+           else manual if manual is number
+           else _schedule_temp %}
       {{ value }}
     attributes:
       steuerung: >-
@@ -217,7 +227,9 @@ sensor:
              if _candidate is number and _candidate not in [target, memo.get('vorher')]
              else manual %}
         {% set manual = none if manual == _schedule_temp else manual %}
-        {% set value = _frost_temp if _window_open else manual if manual is number else _schedule_temp %}
+        {% set value = _window_open_temp if _window_open
+             else manual if manual is number
+             else _schedule_temp %}
         {{ {
           'grund': 'fenster' if _window_open
                    else 'manuell' if manual is number
@@ -226,6 +238,7 @@ sensor:
           'manuell': manual,
           'block': (memo.get('block') if _schedule_down else _block) if manual is number else none,
           'vorher': none if _reported is number and _reported in [value, memo.get('vorher')]
-                    else target if value is number and value != target and is_state(_climate, 'auto')
+                    else target if value is number and value != target
+                                   and is_state(_climate_entity, 'auto')
                     else memo.get('vorher'),
         } }}

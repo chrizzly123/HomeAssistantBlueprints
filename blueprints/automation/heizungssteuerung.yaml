@@ -44,7 +44,7 @@ blueprint:
                   device_class: temperature
 
 variables:
-  _climate: !input climate_entity
+  _climate_entity: !input climate_entity
   _target_sensor: !input target_sensor
 
 # Kein Trigger auf den Sollwert des Thermostats: Eine manuelle Änderung muss
@@ -69,7 +69,7 @@ actions:
   # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
   # geprüft, ein eingereihter Lauf startet aber erst nach dem vorherigen
   # (climate.set_temperature wartet bei Funk-Thermostaten auf das Gerät).
-  - "{{ is_state(_climate, 'auto') }}"
+  - condition: "{{ is_state(_climate_entity, 'auto') }}"
 
   - variables:
       _target: "{{ states(_target_sensor) | float(none) }}"
@@ -83,13 +83,13 @@ actions:
           - action: system_log.write
             data:
               message: >-
-                Heizungssteuerung [{{ _climate }}]:
+                Heizungssteuerung [{{ _climate_entity }}]:
                 {{ _target_sensor }} hat keinen Wert
                 ({{ states(_target_sensor) }}) -> keine Änderung
               level: warning
       - stop: "Solltemperatur ohne Wert"
 
-  - "{{ state_attr(_climate, 'temperature') | float(none) != _target }}"
+  - condition: "{{ state_attr(_climate_entity, 'temperature') | float(none) != _target }}"
 
   - action: climate.set_temperature
     target:

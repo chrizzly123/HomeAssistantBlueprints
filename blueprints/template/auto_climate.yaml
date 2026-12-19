@@ -43,7 +43,9 @@ blueprint:
   input:
     name:
       name: "Name der Climate-Entität"
-      description: "Anzeigename ohne Raum (z. B. Heizung). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name."
+      description: >-
+        Anzeigename ohne Raum (z. B. Heizung). Den Raum liefert der Bereich; HA
+        bildet die Entity-ID aus Bereich und Name.
       default: "Heizung"
       selector:
         text:
