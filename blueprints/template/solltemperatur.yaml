@@ -40,47 +40,59 @@ blueprint:
       default: "Solltemperatur"
       selector:
         text:
-    climate_entity:
-      name: Klima-Entität (Thermostat)
-      description: >-
-        Dieselbe Climate-Entität wie in der Heizungssteuerung. Neue Sollwerte
-        an ihr im Modus "auto" gelten als manuelle Änderung.
-      selector:
-        entity:
-          filter:
-            - domain: climate
-    heizplan_sensor:
-      name: Heizplan-Sensor
-      description: Sensor aus dem Blueprint "Heizplan als Sensor".
-      selector:
-        entity:
-          filter:
-            - domain: sensor
-              integration: template
-              device_class: temperature
-    window_sensor:
-      name: Fenster-Sensor
-      description: >-
-        Binärer Sensor, der 'on' wird, wenn das Fenster offen ist. Empfohlen:
-        mit delay_off-Wrapper versehen, damit es nicht zu Flackern kommt.
-      selector:
-        entity:
-          filter:
-            - domain: binary_sensor
-              device_class:
-                - window
-                - door
-                - opening
-    window_open_temp:
-      name: Frostschutz bei offenem Fenster
-      default: 5
-      selector:
-        number:
-          min: 0
-          max: 15
-          step: 0.5
-          unit_of_measurement: "°C"
-          mode: slider
+
+    # ── Geräte ──────────────────────────────────────────────────────────────
+    geraete:
+      name: "Geräte"
+      icon: mdi:thermostat
+      input:
+        climate_entity:
+          name: Klima-Entität (Thermostat)
+          description: >-
+            Dieselbe Climate-Entität wie in der Heizungssteuerung. Neue Sollwerte
+            an ihr im Modus "auto" gelten als manuelle Änderung.
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        heizplan_sensor:
+          name: Heizplan-Sensor
+          description: Sensor aus dem Blueprint "Heizplan als Sensor".
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  integration: template
+                  device_class: temperature
+        window_sensor:
+          name: Fenster-Sensor
+          description: >-
+            Binärer Sensor, der 'on' wird, wenn das Fenster offen ist. Empfohlen:
+            mit delay_off-Wrapper versehen, damit es nicht zu Flackern kommt.
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class:
+                    - window
+                    - door
+                    - opening
+
+    # ── Temperaturen ────────────────────────────────────────────────────────
+    temperaturen:
+      name: "Temperaturen"
+      icon: mdi:snowflake-thermometer
+      input:
+        window_open_temp:
+          name: Frostschutz bei offenem Fenster
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 15
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
 
 variables:
   _climate: !input climate_entity

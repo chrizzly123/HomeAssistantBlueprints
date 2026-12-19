@@ -12,26 +12,31 @@ blueprint:
     eine Warnung ins Log geschrieben.
   domain: automation
   input:
-    climate_entity:
-      name: "Klima-Entität (Thermostat)"
-      description: >-
-        Climate-Entität des Raums, dieselbe wie im Solltemperatur-Sensor. Sie
-        muss den HVAC-Modus "auto" haben, sonst regelt die Automation nie.
-        Für Thermostate ohne "auto" den Blueprint "Climate mit virtuellem
-        Auto-Modus" davorschalten.
-      selector:
-        entity:
-          filter:
-            - domain: climate
-    soll_sensor:
-      name: "Solltemperatur-Sensor"
-      description: Sensor aus dem Blueprint "Solltemperatur".
-      selector:
-        entity:
-          filter:
-            - domain: sensor
-              integration: template
-              device_class: temperature
+    # ── Geräte ──────────────────────────────────────────────────────────────
+    geraete:
+      name: "Geräte"
+      icon: mdi:thermostat
+      input:
+        climate_entity:
+          name: "Klima-Entität (Thermostat)"
+          description: >-
+            Climate-Entität des Raums, dieselbe wie im Solltemperatur-Sensor. Sie
+            muss den HVAC-Modus "auto" haben, sonst regelt die Automation nie.
+            Für Thermostate ohne "auto" den Blueprint "Climate mit virtuellem
+            Auto-Modus" davorschalten.
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        soll_sensor:
+          name: "Solltemperatur-Sensor"
+          description: Sensor aus dem Blueprint "Solltemperatur".
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  integration: template
+                  device_class: temperature
 
 variables:
   _climate: !input climate_entity
