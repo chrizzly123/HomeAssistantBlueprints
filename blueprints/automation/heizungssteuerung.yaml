@@ -11,6 +11,8 @@ blueprint:
     bei geschlossenem Fenster), bleibt der Sollwert unverändert und es wird
     eine Warnung ins Log geschrieben.
   domain: automation
+  homeassistant:
+    min_version: "2026.7.0"
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
     geraete:

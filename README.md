@@ -20,12 +20,11 @@ Die Blueprints arbeiten zusammen:
 
 ## Entwicklung
 
-CI prüft jeden Push und PR mit `yamllint` und testet die Entscheidungslogik des Blueprints „Solltemperatur“ mit `pytest`. Lokal:
+CI prüft jeden Push und PR mit `yamllint`. Lokal:
 
 ```sh
-pip install yamllint pytest jinja2 pyyaml
+pip install yamllint
 yamllint -c .yamllint blueprints
-pytest -q tests
 ```
 
 ## Lizenz

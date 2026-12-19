@@ -39,6 +39,8 @@ blueprint:
     Temperaturen in Heizplan und Frostschutz in der Schrittweite des
     Thermostats angeben, damit sein Echo exakt dem Sollwert entspricht.
   domain: template
+  homeassistant:
+    min_version: "2025.5.0"
   input:
     name:
       name: "Name des Sensors"
@@ -103,6 +105,7 @@ blueprint:
               mode: slider
 
 variables:
+  _climate: !input climate_entity
   _schedule: !input schedule_sensor
   _window: !input window_sensor
   _frost_temp: !input window_open_temp
@@ -165,8 +168,10 @@ conditions:
 # Funk-Thermostaten verspätet an. Sie entspricht dem aktuellen Sollwert oder,
 # wenn er sich inzwischen geändert hat, dem vorherigen (vorher) und ist dann
 # keine manuelle Änderung.
-# vorher gilt, bis das Thermostat den aktuellen oder den vorherigen Wert
-# meldet. Danach ist auch eine Rückkehr auf den alten Wert eine manuelle
+# vorher wird nur im Modus "auto" gesetzt, weil nur dann die
+# Heizungssteuerung schreibt; ohne Schreibvorgang käme kein Echo, und vorher
+# bliebe stehen. Es gilt, bis das Thermostat den aktuellen oder den
+# vorherigen Wert meldet. Danach ist auch eine Rückkehr auf den alten Wert eine manuelle
 # Änderung. Meldet es den vorherigen Wert, steht das Gerät nicht auf dem
 # Sollwert; das Löschen von vorher ändert das Attribut und löst so die
 # Heizungssteuerung aus, die den Sollwert nachschreibt.
@@ -195,5 +200,5 @@ sensor:
           'manuell': manual,
           'block': (memo.get('block') if _schedule_down else _block) if manual is number else none,
           'vorher': none if _reported is number and _reported in [value, memo.get('vorher')]
-                    else target if value != target else memo.get('vorher'),
+                    else target if value != target and is_state(_climate, 'auto') else memo.get('vorher'),
         } }}
