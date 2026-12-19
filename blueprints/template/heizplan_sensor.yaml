@@ -24,8 +24,8 @@
 # UI nicht bearbeiten; nach Änderungen "Zeitpläne neu laden" ausführen.
 #
 # schedule:
-#   heizplan_wohnzimmer:
-#     name: Heizplan Wohnzimmer
+#   wohnzimmer_heizplan:
+#     name: Heizplan
 #     monday: &werktag
 #       - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
 #       - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
@@ -44,11 +44,17 @@
 #   - use_blueprint:
 #       path: heizplan_sensor.yaml
 #       input:
-#         name: Wohnzimmer Heizplan
-#         schedule: schedule.heizplan_wohnzimmer
+#         name: Heizplan
+#         schedule: schedule.wohnzimmer_heizplan
 #     unique_id: wohnzimmer_heizplan
 #
-# Mehrere Räume können denselben Zeitplan und denselben Sensor nutzen.
+# Der Name bleibt kurz, den Raum liefert der Bereich, dem der Sensor im UI
+# zugeordnet wird. HA bildet die Entity-ID aus Bereich und Name
+# (sensor.wohnzimmer_heizplan).
+#
+# Mehrere Räume können denselben Zeitplan und denselben Sensor nutzen. Ein
+# solcher Sensor gehört keinem einzelnen Bereich an; dann trägt der Name den
+# Zweck (z. B. Heizplan Standard).
 
 blueprint:
   name: Heizplan als Sensor
@@ -65,7 +71,7 @@ blueprint:
   input:
     name:
       name: Name des Sensors
-      description: Anzeigename und Basis für die Entity-ID (z. B. Wohnzimmer Heizplan).
+      description: Anzeigename ohne Raum (z. B. Heizplan). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name.
       default: "Heizplan"
       selector:
         text:
