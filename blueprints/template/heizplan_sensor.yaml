@@ -56,9 +56,9 @@
 # Zweck (z. B. Heizplan Standard).
 
 blueprint:
-  name: Heizplan als Sensor
+  name: "Heizplan als Sensor"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/heizplan_sensor.yaml
-  description: >
+  description: >-
     Liest die Solltemperatur aus dem Attribut "temperature" (zusätzliche Daten)
     des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
     Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
@@ -69,14 +69,14 @@ blueprint:
   domain: template
   input:
     name:
-      name: Name des Sensors
+      name: "Name des Sensors"
       description: Anzeigename ohne Raum (z. B. Heizplan). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name.
       default: "Heizplan"
       selector:
         text:
 
     schedule:
-      name: Zeitplan
+      name: "Zeitplan"
       description: Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen Daten jedes Blocks.
       selector:
         entity:

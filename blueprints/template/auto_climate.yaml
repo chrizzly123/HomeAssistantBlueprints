@@ -26,9 +26,9 @@
 # (climate.wohnzimmer_heizung).
 
 blueprint:
-  name: Climate mit virtuellem Auto-Modus
+  name: "Climate mit virtuellem Auto-Modus"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/auto_climate.yaml
-  description: >
+  description: >-
     Wrapper um ein Heizkörperthermostat (off/heat). Ergänzt einen virtuellen
     HVAC-Modus "auto", damit eigene Automationen nur dann zeitgesteuert die
     Temperatur setzen, wenn die Climate-Entität auf "auto" steht. Der Zustand
@@ -40,21 +40,21 @@ blueprint:
   domain: template
   input:
     name:
-      name: Name der Climate-Entität
+      name: "Name der Climate-Entität"
       description: Anzeigename ohne Raum (z. B. Heizung). Den Raum liefert der Bereich; HA bildet die Entity-ID aus Bereich und Name.
       default: "Heizung"
       selector:
         text:
     thermostat:
-      name: Heizkörperthermostat
+      name: "Heizkörperthermostat"
       description: Das echte Thermostat (climate) mit den Modi off und heat.
       selector:
         entity:
           filter:
             - domain: climate
     auto_helper:
-      name: Helfer für den Auto-Modus
-      description: >
+      name: "Helfer für den Auto-Modus"
+      description: >-
         input_boolean, der merkt, ob "auto" aktiv ist. Ein Helfer pro
         Thermostat, nicht mehrfach verwenden.
       selector:
@@ -62,7 +62,7 @@ blueprint:
           filter:
             - domain: input_boolean
     humidity_sensor:
-      name: Luftfeuchtigkeitssensor (optional)
+      name: "Luftfeuchtigkeitssensor (optional)"
       description: Nur Anzeige als current_humidity, es wird nichts geregelt.
       default: ""
       selector:
@@ -71,7 +71,7 @@ blueprint:
             - domain: sensor
               device_class: humidity
     min_temp:
-      name: Minimale Solltemperatur
+      name: "Minimale Solltemperatur"
       description: Untere Grenze für den Slider im Dashboard.
       default: 5
       selector:
@@ -82,7 +82,7 @@ blueprint:
           unit_of_measurement: "°C"
           mode: box
     max_temp:
-      name: Maximale Solltemperatur
+      name: "Maximale Solltemperatur"
       description: Obere Grenze für den Slider im Dashboard.
       default: 35
       selector:
@@ -93,7 +93,7 @@ blueprint:
           unit_of_measurement: "°C"
           mode: box
     temp_step:
-      name: Schrittweite der Solltemperatur
+      name: "Schrittweite der Solltemperatur"
       description: Schrittweite beim Einstellen (zum Beispiel 0,5 oder 1).
       default: 0.5
       selector:

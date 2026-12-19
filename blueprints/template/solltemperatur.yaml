@@ -7,10 +7,10 @@
 # Vorrang: Fenster offen > manuelle Änderung > Heizplan.
 #
 # Manuelle Änderung: ein neuer Sollwert am Thermostat im Modus "auto", direkt
-# am Gerät, in der HA-Oberfläche oder aus einer Automation mit Zeit- oder
-# Start-Trigger. Sie gilt bis zur nächsten Block-Grenze des Heizplans
-# (Attribut aktiv_seit) oder bis zum Neustart von HA und bleibt bei offenem
-# Fenster erhalten. Entspricht sie dem Heizplan, gilt wieder der Plan.
+# am Gerät, in der HA-Oberfläche oder aus einer anderen Automation. Sie gilt
+# bis zur nächsten Block-Grenze des Heizplans (Attribut aktiv_seit) oder bis
+# zum Neustart von HA und bleibt bei offenem Fenster erhalten. Entspricht sie
+# dem Heizplan, gilt wieder der Plan.
 #
 # Nutzung (z. B. in einem Package):
 #
@@ -31,7 +31,7 @@
 blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur.yaml
-  description: >
+  description: >-
     Solltemperatur eines Raums aus Heizplan, Fenster und manuellen Änderungen
     am Thermostat. Vorrang: Fenster offen (Frostschutz), dann eine manuelle
     Änderung bis zur nächsten Block-Grenze des Heizplans, dann der Heizplan.
@@ -63,7 +63,7 @@ blueprint:
                 - domain: climate
         schedule_sensor:
           name: "Heizplan-Sensor"
-          description: "Sensor aus dem Blueprint \"Heizplan als Sensor\"."
+          description: 'Sensor aus dem Blueprint "Heizplan als Sensor".'
           selector:
             entity:
               filter:
@@ -95,7 +95,7 @@ blueprint:
           default: 5
           selector:
             number:
-              min: 0
+              min: 5
               max: 15
               step: 0.5
               unit_of_measurement: "°C"
@@ -112,21 +112,19 @@ variables:
   _block: "{{ state_attr(_schedule, 'aktiv_seit') }}"
   _restart: "{{ trigger.get('id') == 'start' }}"
   _actual: "{{ state_attr(_climate, 'temperature') | float(none) }}"
-  # Neuer Sollwert am Thermostat, der eine manuelle Änderung sein kann.
-  # Ausgeschlossen sind Änderungen außerhalb von "auto", das Wiederkommen aus
-  # unavailable/unknown und Änderungen aus Automationen und Skripten, die
-  # durch ein Ereignis ausgelöst wurden (parent_id gesetzt), darunter die
-  # Heizungssteuerung. Automationen mit Zeit- oder Start-Trigger haben kein
-  # parent_id; ihre Werte prüft der Sensor wie alle übrigen gegen seinen
-  # Zustand. Der Start-Lauf der Heizungssteuerung schreibt den Sollwert und
-  # gilt damit als Echo.
+  # Neuer Sollwert am Thermostat, der eine manuelle Änderung sein kann:
+  # jede Änderung im Modus "auto" außer dem Wiederkommen aus
+  # unavailable/unknown, egal ob vom Gerät, aus der Oberfläche oder aus einer
+  # anderen Automation. Der Kontext taugt nicht zur Unterscheidung: HA ordnet
+  # ihn nur Rückmeldungen innerhalb von 5 s zu, und Automationen mit Zeit-
+  # oder Start-Trigger haben kein parent_id. Ob der Wert nur das Echo eines
+  # eigenen Schreibvorgangs ist, prüft der Sensor gegen Sollwert und vorher.
   _candidate: >-
     {% set f = trigger.get('from_state') %}
     {% set t = trigger.get('to_state') %}
-    {{ t.attributes.temperature
+    {{ t.attributes.get('temperature')
        if trigger.get('id') == 'thermostat' and f and t
           and f.state not in ['unavailable', 'unknown'] and t.state == 'auto'
-          and t.context.parent_id is none
           and t.attributes.get('temperature') is number
        else none }}
 
@@ -162,11 +160,14 @@ conditions:
 # Block in beiden Templates.
 #
 # Echo: Die Rückmeldung eines Schreibvorgangs kommt bei schlafenden
-# Funk-Thermostaten verspätet und dann ohne Kontext an. Sie entspricht dem
-# aktuellen Sollwert oder, solange das Thermostat den neuen Wert noch nicht
-# gemeldet hat, dem vorherigen (vorher) und ist dann keine manuelle Änderung.
-# Hat das Thermostat den Sollwert gemeldet, wird vorher gelöscht; danach ist
-# auch eine Rückkehr auf den alten Wert eine manuelle Änderung.
+# Funk-Thermostaten verspätet an. Sie entspricht dem aktuellen Sollwert oder,
+# wenn er sich inzwischen geändert hat, dem vorherigen (vorher) und ist dann
+# keine manuelle Änderung.
+# vorher gilt, bis das Thermostat den aktuellen oder den vorherigen Wert
+# meldet. Danach ist auch eine Rückkehr auf den alten Wert eine manuelle
+# Änderung. Meldet es den vorherigen Wert, steht das Gerät nicht auf dem
+# Sollwert; das Löschen von vorher ändert das Attribut und löst so die
+# Heizungssteuerung aus, die den Sollwert nachschreibt.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
@@ -191,5 +192,6 @@ sensor:
           'grund': 'fenster' if _window_open else 'manuell' if manual is number else 'plan' if _schedule_temp is number else none,
           'manuell': manual,
           'block': (memo.get('block') if _schedule_down else _block) if manual is number else none,
-          'vorher': none if _actual == value else target if value != target else memo.get('vorher'),
+          'vorher': none if trigger.get('id') == 'thermostat' and _actual in [value, memo.get('vorher')]
+                    else target if value != target else memo.get('vorher'),
         } }}
