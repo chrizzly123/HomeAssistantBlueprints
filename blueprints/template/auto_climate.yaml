@@ -38,6 +38,8 @@ blueprint:
     nicht separat zurückgesetzt wird. Optional: Luftfeuchtigkeitssensor (nur
     Anzeige, keine Regelung).
   domain: template
+  homeassistant:
+    min_version: "2026.10.0"
   input:
     name:
       name: "Name der Climate-Entität"

@@ -67,6 +67,8 @@ blueprint:
     Bearbeitungen des Zeitplans, die den nächsten Wechsel verschieben oder
     die Temperatur des aktiven Blocks ändern, wirken wie eine Grenze.
   domain: template
+  homeassistant:
+    min_version: "2025.5.0"
   input:
     name:
       name: "Name des Sensors"

@@ -72,7 +72,8 @@ blueprint:
         schedule_sensor:
           name: "Heizplan-Sensor"
           description: >-
-            Sensor aus dem Blueprint "Heizplan als Sensor".
+            Sensor aus dem Blueprint "Heizplan als Sensor". Nicht einen
+            Solltemperatur-Sensor wählen: Die Auswahl zeigt beide.
           selector:
             entity:
               filter:
@@ -136,7 +137,8 @@ variables:
   # gegen Sollwert und vorher.
   _candidate: >-
     {{ _reported
-       if trigger.get('from_state') and trigger.from_state.state == 'auto'
+       if _reported is number and trigger.from_state
+          and trigger.from_state.state == 'auto'
           and trigger.to_state.state == 'auto'
        else none }}
 
@@ -180,9 +182,9 @@ conditions:
 # Funk-Thermostaten verspätet an. Sie entspricht dem aktuellen Sollwert oder,
 # wenn er sich inzwischen geändert hat, dem vorherigen (vorher) und ist dann
 # keine manuelle Änderung.
-# vorher wird nur im Modus "auto" gesetzt, weil nur dann die
-# Heizungssteuerung schreibt; ohne Schreibvorgang käme kein Echo, und vorher
-# bliebe stehen. Es gilt, bis das Thermostat den aktuellen oder den
+# vorher wird nur gesetzt, wenn die Heizungssteuerung schreibt: im Modus
+# "auto" und mit einem Sollwert. Ohne Schreibvorgang käme kein Echo, und
+# vorher bliebe stehen. Es gilt, bis das Thermostat den aktuellen oder den
 # vorherigen Wert meldet. Danach ist auch eine Rückkehr auf den alten Wert
 # eine manuelle Änderung. Meldet es den vorherigen Wert, steht das Gerät
 # nicht auf dem Sollwert; das Löschen von vorher ändert das Attribut und
@@ -224,6 +226,6 @@ sensor:
           'manuell': manual,
           'block': (memo.get('block') if _schedule_down else _block) if manual is number else none,
           'vorher': none if _reported is number and _reported in [value, memo.get('vorher')]
-                    else target if value != target and is_state(_climate, 'auto')
+                    else target if value is number and value != target and is_state(_climate, 'auto')
                     else memo.get('vorher'),
         } }}

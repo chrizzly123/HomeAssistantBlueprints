@@ -65,9 +65,10 @@ triggers:
     entity_id: !input climate_entity
     to: "auto"
 
-actions:
+conditions:
   - "{{ is_state(_climate, 'auto') }}"
 
+actions:
   - variables:
       _target: "{{ states(_target_sensor) | float(none) }}"
 
@@ -95,5 +96,7 @@ actions:
       temperature: "{{ _target }}"
 
 # Jeder Lauf gleicht mit dem aktuellen Stand ab; queued arbeitet Änderungen
-# in Reihenfolge ab.
+# in Reihenfolge ab. Solange ein Echo aussteht, schreibt ein weiterer Lauf
+# denselben Wert noch einmal; das ist harmlos.
 mode: queued
+max_exceeded: silent
