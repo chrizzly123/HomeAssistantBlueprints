@@ -66,6 +66,8 @@ blueprint:
     zählt nicht, damit geteilte Nachtblöcke manuelle Änderungen nicht beenden.
     Bearbeitungen des Zeitplans, die den nächsten Wechsel verschieben oder
     die Temperatur des aktiven Blocks ändern, wirken wie eine Grenze.
+    Geänderte Inputs (z. B. ein anderer Zeitplan-Helfer) wirken erst mit der
+    nächsten Änderung des Zeitplans oder nach einem Neustart von HA.
   domain: template
   homeassistant:
     min_version: "2025.5.0"
@@ -104,7 +106,6 @@ triggers:
     entity_id: !input schedule
   - trigger: homeassistant
     event: start
-    id: start
 
 sensor:
   - name: !input name

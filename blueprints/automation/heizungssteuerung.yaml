@@ -6,19 +6,18 @@ blueprint:
     "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
     Geschrieben wird, wenn sich die Entscheidung des Sensors ändert (Fenster
     auf oder zu, Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
-    in den Modus "auto". Manuelle Änderungen am Thermostat bleiben bis dahin
-    stehen.
+    in den Modus "auto" (nach einem Ausfall des Thermostats nur, wenn in der
+    Zwischenzeit eine Entscheidung gefallen ist). Manuelle Änderungen am
+    Thermostat bleiben bis dahin stehen. Der Wert wird auf min_temp und
+    max_temp des Thermostats begrenzt.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
     bleibt der Sollwert unverändert und es wird eine Warnung ins Log
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
     der Frostschutz bis zum nächsten Block stehen; der Heizplan sollte die
     Woche lückenlos abdecken.
-    Einschränkung bei Thermostaten ohne den Blueprint "Climate mit virtuellem
-    Auto-Modus", deren Integration beim Start spät lädt: Beim Start sind sie
-    noch nicht erreichbar, und ihr Wiederkommen ist nicht von einem
-    Template-Reload zu unterscheiden (beides ein Platzhalter mit
-    restored: true). Ist eine Block-Grenze verstrichen, während HA aus war,
-    wird der Plan dann erst an der nächsten Entscheidung geschrieben.
+    Thermostate ohne den Blueprint "Climate mit virtuellem Auto-Modus", die
+    beim Start spät erreichbar sind, bekommen den Plan nach dem Start erst an
+    der nächsten Entscheidung.
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
@@ -94,14 +93,29 @@ conditions:
       {% set new_value = is_number(f.state) and is_number(t.state) and f.state != t.state %}
       {{ new_decision or new_value }}
     {% endif %}
-  # Beim Template-Reload schreibt HA für den Wrapper kurz einen Platzhalter
-  # unavailable mit restored: true; das Wiederkommen ist dann kein neuer
-  # Modus. Ohne from_state (Entität taucht neu auf) deckt den Start der
-  # eigene Trigger ab.
+  # Wechsel in den Modus "auto": Aus heat/off immer schreiben. Nach einem
+  # Ausfall (unavailable/unknown) nur, wenn während des Ausfalls eine
+  # Entscheidung gefallen ist; last_updated des Solltemperatur-Sensors ändert
+  # sich nur bei neuer Entscheidung oder neuem Wert. Sonst würde jeder
+  # Funkaussetzer manuelle Änderungen überschreiben.
+  # Nicht beim Platzhalter mit restored: true, den HA beim Template-Reload des
+  # Wrappers schreibt. Denselben Platzhalter schreibt HA beim Start für
+  # Entitäten, deren Integration noch nicht geladen ist; ein direkt
+  # eingebundenes, spät ladendes Thermostat bekommt den Plan nach dem Start
+  # deshalb erst an der nächsten Entscheidung. Ohne from_state (Entität taucht
+  # neu auf) deckt den Start der eigene Trigger ab.
   - >-
     {% set f = trigger.get('from_state') %}
-    {{ trigger.id != 'thermostat'
-       or (f is not none and not f.attributes.get('restored', false)) }}
+    {% set target_state = states[_target_sensor] %}
+    {% if trigger.id != 'thermostat' %}
+      true
+    {% elif f is none or f.attributes.get('restored', false) %}
+      false
+    {% elif f.state in ['unavailable', 'unknown'] %}
+      {{ target_state is not none and target_state.last_updated > f.last_changed }}
+    {% else %}
+      true
+    {% endif %}
 
 actions:
   # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
@@ -109,8 +123,17 @@ actions:
   # (climate.set_temperature wartet bei Funk-Thermostaten auf das Gerät).
   - condition: "{{ is_state(_climate_entity, 'auto') }}"
 
+  # Auf den Bereich des Thermostats begrenzt, damit set_temperature einen
+  # zu niedrigen Frostschutz oder einen Tippfehler im Plan nicht ablehnt.
   - variables:
-      _target: "{{ states(_target_sensor) | float(none) }}"
+      _target: >-
+        {% set value = states(_target_sensor) | float(none) %}
+        {% if value is none %}
+          {{ none }}
+        {% else %}
+          {{ [[value, state_attr(_climate_entity, 'min_temp') | float(value)] | max,
+              state_attr(_climate_entity, 'max_temp') | float(value)] | min }}
+        {% endif %}
 
   - if: "{{ _target is none }}"
     then:
@@ -145,7 +168,7 @@ actions:
 
   - action: climate.set_temperature
     target:
-      entity_id: !input climate_entity
+      entity_id: "{{ _climate_entity }}"
     data:
       temperature: "{{ _target }}"
 
