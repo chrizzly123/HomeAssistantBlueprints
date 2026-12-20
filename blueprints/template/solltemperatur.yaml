@@ -1,16 +1,10 @@
 # Ablage: config/blueprints/template/solltemperatur.yaml
 #
-# Entscheidet, welche Solltemperatur in einem Raum gilt. Der Sensor setzt
-# selbst nichts; die Automation "Heizungssteuerung" überträgt seinen Wert ins
-# Thermostat.
-#
-# Vorrang: Fenster offen > manuelle Änderung > Heizplan.
-#
-# Manuelle Änderung: ein neuer Sollwert am Thermostat im Modus "auto", direkt
-# am Gerät, in der HA-Oberfläche oder aus einer anderen Automation. Sie gilt
-# bis zur nächsten Block-Grenze des Heizplans (Attribut aktiv_seit) oder bis
-# zum Neustart von HA und bleibt bei offenem Fenster erhalten. Entspricht sie
-# dem Heizplan, gilt wieder der Plan.
+# Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
+# der Frostschutz, sonst der Heizplan. Der Sensor setzt selbst nichts; die
+# Automation "Heizungssteuerung" überträgt seinen Wert ins Thermostat, wenn
+# sich grund oder aktiv_seit ändert. Dazwischen bleiben manuelle Änderungen
+# am Thermostat stehen.
 #
 # Nutzung (z. B. in einem Package):
 #
@@ -19,38 +13,23 @@
 #       path: solltemperatur.yaml
 #       input:
 #         name: Solltemperatur
-#         climate_entity: climate.wohnzimmer_heizung
 #         schedule_sensor: sensor.wohnzimmer_heizplan
 #         window_sensor: binary_sensor.wohnzimmer_fenster
 #     unique_id: wohnzimmer_solltemperatur
 #
-# Bekannte Lücken: Geht ein Schreibvorgang verloren (Befehl scheitert oder
-# das Echo bleibt aus), laufen Sensor und Thermostat bis zur nächsten
-# Änderung auseinander, und ein Wert gleich vorher gilt bis dahin als Echo.
-# Folgen zwei Sollwerte schnell aufeinander (A -> B -> C) und kommt das Echo
-# von A erst nach C, zählt es als manuelle Änderung.
-# Solange der Heizplan unavailable ist (Template-Reload, wenige Sekunden),
-# bleibt der Sensor stehen; eine manuelle Änderung in dieser Zeit wird nicht
-# erfasst, und Thermostat und Sensor laufen bis zur nächsten Änderung
-# auseinander.
-#
-# unique_id ist nötig: Ohne sie lässt sich kein Bereich zuordnen, und beim
-# Template-Reload entfernt HA den Zustand, statt ihn als unavailable stehen
-# zu lassen.
+# unique_id ist nötig, damit sich ein Bereich zuordnen lässt.
 
 blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur.yaml
   description: >-
-    Solltemperatur eines Raums aus Heizplan, Fenster und manuellen Änderungen
-    am Thermostat. Vorrang: Fenster offen (Frostschutz), dann eine manuelle
-    Änderung bis zur nächsten Block-Grenze des Heizplans, dann der Heizplan.
-    Das Attribut steuerung zeigt den Grund und die gemerkte manuelle Änderung.
-    Temperaturen in Heizplan und Frostschutz in der Schrittweite des
-    Thermostats angeben, damit sein Echo exakt dem Sollwert entspricht.
+    Solltemperatur eines Raums: bei offenem Fenster der Frostschutz, sonst der
+    Heizplan. Attribute: grund (fenster oder plan) und aktiv_seit (Beginn des
+    aktiven Heizplan-Blocks). Die Heizungssteuerung schreibt, wenn sich eines
+    davon ändert.
   domain: template
   homeassistant:
-    min_version: "2025.5.0"
+    min_version: "2024.11.0"
   input:
     name:
       name: "Name des Sensors"
@@ -66,15 +45,6 @@ blueprint:
       name: "Geräte"
       icon: mdi:thermostat
       input:
-        climate_entity:
-          name: "Klima-Entität (Thermostat)"
-          description: >-
-            Dieselbe Climate-Entität wie in der Heizungssteuerung. Neue
-            Sollwerte an ihr im Modus "auto" gelten als manuelle Änderung.
-          selector:
-            entity:
-              filter:
-                - domain: climate
         schedule_sensor:
           name: "Heizplan-Sensor"
           description: >-
@@ -108,9 +78,7 @@ blueprint:
       input:
         window_open_temp:
           name: "Frostschutz bei offenem Fenster"
-          description: >-
-            Gilt, solange das Fenster offen ist, vor Heizplan und manueller
-            Änderung.
+          description: "Gilt, solange das Fenster offen ist."
           default: 5
           selector:
             number:
@@ -121,124 +89,20 @@ blueprint:
               mode: slider
 
 variables:
-  _climate_entity: !input climate_entity
   _schedule_sensor: !input schedule_sensor
   _window_sensor: !input window_sensor
   _window_open_temp: !input window_open_temp
-  _window_open: "{{ is_state(_window_sensor, 'on') }}"
-  _schedule_down: "{{ is_state(_schedule_sensor, 'unavailable') }}"
-  _schedule_temp: "{{ states(_schedule_sensor) | float(none) }}"
-  _block: "{{ state_attr(_schedule_sensor, 'aktiv_seit') }}"
-  _restart: "{{ trigger.get('id') == 'start' }}"
-  # Vom Thermostat gemeldeter Sollwert, nur beim Thermostat-Trigger.
-  _reported: >-
-    {{ trigger.to_state.attributes.get('temperature') | float(none)
-       if trigger.get('id') == 'thermostat' and trigger.to_state else none }}
-  # Gemeldeter Sollwert, der eine manuelle Änderung sein kann: jede Änderung,
-  # während das Thermostat vorher und nachher im Modus "auto" ist, egal ob vom
-  # Gerät, aus der Oberfläche oder aus einer anderen Automation. Wechsel aus
-  # heat/off oder unavailable/unknown zählen nicht; danach schreibt die
-  # Heizungssteuerung den Sollwert. Der Kontext taugt nicht zur
-  # Unterscheidung: HA ordnet ihn nur Rückmeldungen innerhalb von 5 s zu, und
-  # Automationen mit Zeit- oder Start-Trigger haben kein parent_id. Ob der
-  # Wert nur das Echo eines eigenen Schreibvorgangs ist, prüft der Sensor
-  # gegen Sollwert und vorher.
-  _candidate: >-
-    {{ _reported
-       if _reported is number and trigger.from_state
-          and trigger.from_state.state == 'auto'
-          and trigger.to_state.state == 'auto'
-       else none }}
 
-# Triggerbasiert: Zustand und Attribute (gemerkte manuelle Änderung) überstehen
-# Neustarts und Template-Reloads. Kein Trigger auf event_template_reloaded:
-# HA legt die Entitäten nach einem Reload in Tasks an, ohne darauf zu warten.
-# Feuert ein Trigger, bevor der Sensor wieder da ist, überspringt er die
-# Wiederherstellung (TriggerEntity.async_added_to_hass), und die gemerkte
-# Änderung wäre weg. Geänderte Inputs wirken ab dem nächsten Trigger.
-triggers:
-  - trigger: state
-    entity_id: !input schedule_sensor
-  # Nur Zustandswechsel des Fensters, keine Attributänderungen.
-  - trigger: state
-    entity_id: !input window_sensor
-    to: ~
-    id: window
-  - trigger: state
-    entity_id: !input climate_entity
-    attribute: temperature
-    id: thermostat
-  - trigger: homeassistant
-    event: start
-    id: start
-
-# Während eines Template-Reloads ist der Heizplan kurz unavailable. Ohne
-# aktiv_seit wäre die gemerkte manuelle Änderung verloren, daher bleibt der
-# Sensor dann unverändert. Fenster und HA-Start wirken trotzdem: Ein dauerhaft
-# kaputter Heizplan soll weder den Frostschutz blockieren noch eine manuelle
-# Änderung über den Neustart retten. Beim Fenster behält die gemerkte
-# Änderung ihren Block.
-conditions:
-  - "{{ trigger.get('id') in ['window', 'start'] or not _schedule_down }}"
-
-# Zustand und Attribut steuerung rechnen dieselbe Entscheidung; die Zeilen bis
-# zum Ergebnis müssen in beiden Templates gleich bleiben. this (der bisherige
-# Zustand) steht in variables nicht zur Verfügung, deshalb steht der Block in
-# beiden Templates.
-#
-# Echo: Die Rückmeldung eines Schreibvorgangs kommt bei schlafenden
-# Funk-Thermostaten verspätet an. Sie entspricht dem aktuellen Sollwert oder,
-# wenn er sich inzwischen geändert hat, dem vorherigen (vorher) und ist dann
-# keine manuelle Änderung.
-# vorher wird nur gesetzt, wenn die Heizungssteuerung schreibt: im Modus
-# "auto" und mit einem Sollwert. Ohne Schreibvorgang käme kein Echo, und
-# vorher bliebe stehen. Es gilt, bis das Thermostat den aktuellen oder den
-# vorherigen Wert meldet. Danach ist auch eine Rückkehr auf den alten Wert
-# eine manuelle Änderung. Meldet es den vorherigen Wert, steht das Gerät
-# nicht auf dem Sollwert; das Löschen von vorher ändert das Attribut und
-# löst so die Heizungssteuerung aus, die den Sollwert nachschreibt.
+# Zustandsbasiert (keine Trigger): rechnet sich neu, sobald sich Heizplan oder
+# Fenster ändern.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:thermostat
     state: >-
-      {% set target = this.state | float(none) %}
-      {% set memo = this.attributes.get('steuerung') or {} %}
-      {% set manual = memo.get('manuell')
-           if (memo.get('block') == _block or _schedule_down) and not _restart
-           else none %}
-      {% set manual = _candidate
-           if _candidate is number and _candidate not in [target, memo.get('vorher')]
-           else manual %}
-      {% set manual = none if manual == _schedule_temp else manual %}
-      {% set value = _window_open_temp if _window_open
-           else manual if manual is number
-           else _schedule_temp %}
-      {{ value }}
+      {{ _window_open_temp if is_state(_window_sensor, 'on')
+         else states(_schedule_sensor) | float(none) }}
     attributes:
-      steuerung: >-
-        {% set target = this.state | float(none) %}
-        {% set memo = this.attributes.get('steuerung') or {} %}
-        {% set manual = memo.get('manuell')
-             if (memo.get('block') == _block or _schedule_down) and not _restart
-             else none %}
-        {% set manual = _candidate
-             if _candidate is number and _candidate not in [target, memo.get('vorher')]
-             else manual %}
-        {% set manual = none if manual == _schedule_temp else manual %}
-        {% set value = _window_open_temp if _window_open
-             else manual if manual is number
-             else _schedule_temp %}
-        {{ {
-          'grund': 'fenster' if _window_open
-                   else 'manuell' if manual is number
-                   else 'plan' if _schedule_temp is number
-                   else none,
-          'manuell': manual,
-          'block': (memo.get('block') if _schedule_down else _block) if manual is number else none,
-          'vorher': none if _reported is number and _reported in [value, memo.get('vorher')]
-                    else target if value is number and value != target
-                                   and is_state(_climate_entity, 'auto')
-                    else memo.get('vorher'),
-        } }}
+      grund: "{{ 'fenster' if is_state(_window_sensor, 'on') else 'plan' }}"
+      aktiv_seit: "{{ state_attr(_schedule_sensor, 'aktiv_seit') }}"

@@ -115,8 +115,8 @@ sensor:
       {{ t | float if is_state(_schedule, 'on') and is_number(t) else none }}
     attributes:
       # Zeitpunkt der letzten echten Block-Grenze (next_event oder Temperatur
-      # des Zeitplans hat sich geändert). Der Sensor "Solltemperatur" beendet
-      # daran manuelle Änderungen.
+      # des Zeitplans hat sich geändert). Die Heizungssteuerung schreibt daran
+      # den Sollwert und beendet so manuelle Änderungen.
       # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
       # ein Blockwechsel um 00:00 ohne Temperaturänderung (HA meldet das Ende
       # eines Blocks bis 24:00 als next_event = 00:00 des Folgetags).
@@ -124,8 +124,8 @@ sensor:
       # Grenze und beendet manuelle Änderungen, ebenso eine geänderte
       # Temperatur des aktiven Blocks.
       # Liegt eine Grenze in der Zeit, in der HA aus ist, bleibt der alte
-      # Wert stehen (der Start ist keine Grenze); manuelle Änderungen beendet
-      # dann der Neustart im Sensor "Solltemperatur".
+      # Wert stehen (der Start ist keine Grenze); den Sollwert schreibt dann
+      # die Heizungssteuerung beim Start.
       aktiv_seit: >-
         {% set prev = this.attributes.get('aktiv_seit') %}
         {% set f = trigger.get('from_state') %}

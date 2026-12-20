@@ -3,13 +3,14 @@ blueprint:
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/automation/heizungssteuerung.yaml
   description: >-
     Überträgt den Wert eines Solltemperatur-Sensors (Blueprint
-    "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist. Welche
-    Temperatur gilt (Heizplan, Fenster, manuelle Änderung), entscheidet allein
-    der Sensor; diese Automation gleicht nur ab und schreibt nur, wenn der
-    Sollwert am Thermostat abweicht.
-    Hat der Sensor keinen Wert (Lücke im Heizplan ohne manuelle Änderung und
-    bei geschlossenem Fenster), bleibt der Sollwert unverändert und es wird
-    eine Warnung ins Log geschrieben.
+    "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
+    Geschrieben wird, wenn sich die Entscheidung des Sensors ändert (Fenster
+    auf oder zu, Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
+    in den Modus "auto". Manuelle Änderungen am Thermostat bleiben bis dahin
+    stehen.
+    Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
+    bleibt der Sollwert unverändert und es wird eine Warnung ins Log
+    geschrieben.
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
@@ -22,10 +23,9 @@ blueprint:
         climate_entity:
           name: "Klima-Entität (Thermostat)"
           description: >-
-            Climate-Entität des Raums, dieselbe wie im Solltemperatur-Sensor. Sie
-            muss den HVAC-Modus "auto" haben, sonst regelt die Automation nie.
-            Für Thermostate ohne "auto" den Blueprint "Climate mit virtuellem
-            Auto-Modus" davorschalten.
+            Climate-Entität des Raums. Sie muss den HVAC-Modus "auto" haben,
+            sonst regelt die Automation nie. Für Thermostate ohne "auto" den
+            Blueprint "Climate mit virtuellem Auto-Modus" davorschalten.
           selector:
             entity:
               filter:
@@ -34,8 +34,8 @@ blueprint:
           name: "Solltemperatur-Sensor"
           description: >-
             Sensor aus dem Blueprint "Solltemperatur". Nicht den Heizplan-Sensor
-            wählen: Die Auswahl zeigt beide, ohne Solltemperatur-Sensor wirken
-            Fenster und manuelle Änderungen nicht.
+            wählen: Die Auswahl zeigt beide, ohne Solltemperatur-Sensor wirkt
+            das Fenster nicht.
           selector:
             entity:
               filter:
@@ -47,16 +47,12 @@ variables:
   _climate_entity: !input climate_entity
   _target_sensor: !input target_sensor
 
-# Kein Trigger auf den Sollwert des Thermostats: Eine manuelle Änderung muss
-# erst der Solltemperatur-Sensor übernehmen. Würde diese Automation direkt
-# darauf reagieren, könnte sie vor dem Sensor laufen und die Änderung
-# zurücksetzen.
 triggers:
-  # Jede Änderung des Sensors, auch nur an Attributen: Eine manuelle Änderung
-  # bei offenem Fenster ändert nur das Attribut steuerung, der Frostschutz muss
-  # trotzdem wiederhergestellt werden.
+  # Jede Änderung des Sensors; ob sich die Entscheidung geändert hat, prüfen
+  # die Bedingungen.
   - trigger: state
     entity_id: !input target_sensor
+    id: target
   - trigger: homeassistant
     event: start
   # Wechsel in den Modus "auto", auch aus unavailable/unknown (Thermostat
@@ -64,6 +60,28 @@ triggers:
   - trigger: state
     entity_id: !input climate_entity
     to: "auto"
+    id: thermostat
+
+# Prüfen nur die Daten des Auslösers, daher hier und nicht in den Aktionen.
+conditions:
+  # Neue Entscheidung: grund (Fenster) oder aktiv_seit (Block-Grenze) hat sich
+  # geändert. Nicht als Entscheidung zählen das erste Erscheinen des Sensors,
+  # Übergänge von/zu unavailable (Template-Reload des Sensors) und ein
+  # fehlendes aktiv_seit (Template-Reload des Heizplans). Den Start deckt der
+  # eigene Trigger ab.
+  - >-
+    {% set f = trigger.get('from_state') %}
+    {% set t = trigger.get('to_state') %}
+    {{ trigger.id != 'target'
+       or (f is not none and t is not none
+           and f.state != 'unavailable' and t.state != 'unavailable'
+           and (f.attributes.get('grund') != t.attributes.get('grund')
+                or none not in [f.attributes.get('aktiv_seit'), t.attributes.get('aktiv_seit')]
+                   and f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit'))) }}
+  # Beim Template-Reload schreibt HA für den Wrapper kurz einen Platzhalter
+  # unavailable mit restored: true. Ein echter Ausfall des Thermostats hat
+  # dieses Attribut nicht.
+  - "{{ trigger.id != 'thermostat' or not trigger.from_state.attributes.get('restored', false) }}"
 
 actions:
   # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
@@ -89,17 +107,20 @@ actions:
               level: warning
       - stop: "Solltemperatur ohne Wert"
 
-  - condition: "{{ state_attr(_climate_entity, 'temperature') | float(none) != _target }}"
-
+  # Kein Vergleich mit dem Sollwert am Thermostat: Bei Funk-Thermostaten kann
+  # ein Schreibvorgang noch unterwegs sein, der gemeldete Wert ist dann
+  # veraltet. Geschrieben wird nur bei Entscheidungen, Start und Wechsel auf
+  # "auto", also selten.
   - action: climate.set_temperature
     target:
       entity_id: !input climate_entity
     data:
       temperature: "{{ _target }}"
 
-# Jeder Lauf liest Modus und Sollwert beim Start und gleicht mit dem aktuellen
-# Stand ab. Ein wartender Lauf reicht daher: Er übernimmt alle Änderungen, die
-# während des laufenden eintreffen; weitere Auslöser werden verworfen.
+# Jeder Lauf liest Modus und Sollwert beim Start. Ein wartender Lauf reicht
+# daher: Er übernimmt alle Änderungen, die während des laufenden eintreffen;
+# weitere Auslöser werden verworfen. Die Reihenfolge der Schreibvorgänge
+# bleibt erhalten, der letzte setzt den aktuellen Sollwert.
 mode: queued
 max: 2
 max_exceeded: silent
