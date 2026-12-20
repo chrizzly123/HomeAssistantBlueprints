@@ -73,12 +73,12 @@ triggers:
 
 # Prüfen nur die Daten des Auslösers, daher hier und nicht in den Aktionen.
 conditions:
-  # Neue Entscheidung: grund (Fenster) oder aktiv_seit (Block-Grenze) hat sich
+  # Neue Entscheidung: Das Attribut entscheidung des Sensors hat sich
   # geändert, oder der Wert wechselt zwischen zwei Zahlen (z. B. wenn der
   # Heizplan beim Start neu rechnet). Nicht als Entscheidung zählen das erste
-  # Erscheinen des Sensors, Übergänge von/zu unavailable (Template-Reload des
-  # Sensors) und fehlende Attribute (Template-Reload von Sensor oder
-  # Heizplan). Den Start deckt der eigene Trigger ab.
+  # Erscheinen des Sensors, Übergänge von/zu unavailable und eine fehlende
+  # entscheidung (Template-Reload von Sensor oder Heizplan). Den Start deckt
+  # der eigene Trigger ab.
   - >-
     {% set f = trigger.get('from_state') %}
     {% set t = trigger.get('to_state') %}
@@ -87,12 +87,12 @@ conditions:
     {% elif f is none or t is none or 'unavailable' in [f.state, t.state] %}
       false
     {% else %}
-      {% set fg, tg = f.attributes.get('grund'), t.attributes.get('grund') %}
-      {% set fa, ta = f.attributes.get('aktiv_seit'), t.attributes.get('aktiv_seit') %}
-      {% set new_reason = none not in [fg, tg] and fg != tg %}
-      {% set new_block = none not in [fa, ta] and fa != ta %}
+      {% set from_decision = f.attributes.get('entscheidung') %}
+      {% set to_decision = t.attributes.get('entscheidung') %}
+      {% set new_decision = none not in [from_decision, to_decision]
+                            and from_decision != to_decision %}
       {% set new_value = is_number(f.state) and is_number(t.state) and f.state != t.state %}
-      {{ new_reason or new_block or new_value }}
+      {{ new_decision or new_value }}
     {% endif %}
   # Beim Template-Reload schreibt HA für den Wrapper kurz einen Platzhalter
   # unavailable mit restored: true; das Wiederkommen ist dann kein neuer
