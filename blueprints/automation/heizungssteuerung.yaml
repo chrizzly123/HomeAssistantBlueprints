@@ -54,10 +54,10 @@ variables:
   _target_sensor: !input target_sensor
 
 triggers:
-  # Jede Änderung des Sensors; ob sich die Entscheidung geändert hat, prüfen
-  # die Bedingungen.
+  # Nur wenn sich die Entscheidung des Sensors ändert.
   - trigger: state
     entity_id: !input target_sensor
+    attribute: entscheidung
     id: target
   # Rechnet der Heizplan beim Start neu, ändert sich entscheidung kurz danach,
   # und es wird ein zweites Mal geschrieben (zwei Läufe im Trace).
@@ -71,60 +71,74 @@ triggers:
     to: "auto"
     id: thermostat
 
-# Prüfen nur die Daten des Auslösers, daher hier und nicht in den Aktionen.
+# Prüfen die Daten des Auslösers und beim Thermostat zusätzlich den aktuellen
+# Solltemperatur-Sensor, daher vor dem Einreihen und nicht in den Aktionen.
 conditions:
-  # Neue Entscheidung: Das Attribut entscheidung des Sensors hat sich
-  # geändert. Nicht als Entscheidung zählen das erste Erscheinen des Sensors
-  # und eine fehlende entscheidung (Template-Reload von Sensor oder
-  # Heizplan). Den Start deckt der eigene Trigger ab.
-  - >-
-    {% set f = trigger.get('from_state') %}
-    {% set t = trigger.get('to_state') %}
-    {% if trigger.id != 'target' %}
-      true
-    {% elif f is none or t is none %}
-      false
-    {% else %}
-      {% set from_decision = f.attributes.get('entscheidung') %}
-      {% set to_decision = t.attributes.get('entscheidung') %}
-      {{ none not in [from_decision, to_decision] and from_decision != to_decision }}
-    {% endif %}
-  # Wechsel in den Modus "auto": Aus heat/off immer schreiben. Nach einem
-  # Ausfall (unavailable/unknown) nur, wenn während des Ausfalls eine
-  # Entscheidung gefallen ist; last_updated des Solltemperatur-Sensors ändert
-  # sich bei neuer Entscheidung, aber auch bei einem Template-Reload des
-  # Sensors (selten während eines Ausfalls, dann wird einmal geschrieben).
-  # Sonst würde jeder Funkaussetzer manuelle Änderungen überschreiben.
-  # Nicht beim Platzhalter mit restored: true, den HA beim Template-Reload des
-  # Wrappers und beim Start für noch nicht geladene Integrationen schreibt;
-  # den Start deckt der eigene Trigger ab, der auf das Thermostat wartet.
-  # Ebenso ohne from_state (Entität taucht neu auf).
-  - >-
-    {% set f = trigger.get('from_state') %}
-    {% set target_state = states[_target_sensor] %}
-    {% if trigger.id != 'thermostat' %}
-      true
-    {% elif f is none or f.attributes.get('restored', false) %}
-      false
-    {% elif f.state in ['unavailable', 'unknown'] %}
-      {{ target_state is not none and target_state.last_updated > f.last_changed }}
-    {% else %}
-      true
-    {% endif %}
+  - or:
+      - condition: trigger
+        id: start
+
+      # Neue Entscheidung. Nicht beim Erscheinen oder Entfernen des Sensors
+      # und nicht bei fehlender entscheidung (Template-Reload von Sensor oder
+      # Heizplan).
+      - and:
+          - condition: trigger
+            id: target
+          - >-
+            {{ trigger.from_state is not none and trigger.to_state is not none
+               and none not in [trigger.from_state.attributes.get('entscheidung'),
+                                trigger.to_state.attributes.get('entscheidung')] }}
+
+      # Wechsel in den Modus "auto". Nicht beim Platzhalter mit
+      # restored: true, den HA beim Template-Reload des Wrappers und beim
+      # Start für noch nicht geladene Integrationen schreibt (den Start deckt
+      # der eigene Trigger ab), und nicht ohne from_state (Entität taucht neu
+      # auf).
+      - and:
+          - condition: trigger
+            id: thermostat
+          - >-
+            {{ trigger.from_state is not none
+               and not trigger.from_state.attributes.get('restored', false) }}
+          # Aus heat/off immer. Nach einem Ausfall nur, wenn sich der
+          # Solltemperatur-Sensor seitdem geändert hat, sonst würde jeder
+          # Funkaussetzer manuelle Änderungen überschreiben. last_updated
+          # ändert sich bei neuer Entscheidung, aber auch bei einem
+          # Template-Reload des Sensors (selten während eines Ausfalls, dann
+          # wird einmal geschrieben).
+          - or:
+              - "{{ trigger.from_state.state not in ['unavailable', 'unknown'] }}"
+              - >-
+                {{ states[_target_sensor] is not none
+                   and states[_target_sensor].last_updated > trigger.from_state.last_changed }}
 
 actions:
   # Beim Start ist das Thermostat oft noch nicht erreichbar (Integration lädt
   # spät). Der Start-Lauf wartet darauf und liest danach den aktuellen Stand.
-  - if: "{{ trigger.id == 'start' }}"
+  - if:
+      - condition: trigger
+        id: start
     then:
       - wait_template: "{{ states(_climate_entity) not in ['unavailable', 'unknown'] }}"
         timeout: "00:10:00"
-        continue_on_timeout: false
+        continue_on_timeout: true
+      - if: "{{ not wait.completed }}"
+        then:
+          - action: system_log.write
+            data:
+              message: >-
+                Heizungssteuerung [{{ _climate_entity }}]: Thermostat 10 Minuten
+                nach dem Start nicht erreichbar -> Sollwert erst bei der
+                nächsten Entscheidung
+              level: warning
+          - stop: "Thermostat beim Start nicht erreichbar"
 
   # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
   # geprüft, ein eingereihter Lauf startet aber erst nach dem vorherigen
   # (climate.set_temperature wartet bei Funk-Thermostaten auf das Gerät).
-  - condition: "{{ is_state(_climate_entity, 'auto') }}"
+  - condition: state
+    entity_id: !input climate_entity
+    state: "auto"
 
   # Auf den Bereich des Thermostats begrenzt, damit set_temperature einen
   # zu niedrigen Frostschutz oder einen Tippfehler im Plan nicht ablehnt.
