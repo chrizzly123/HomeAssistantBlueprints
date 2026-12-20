@@ -110,17 +110,17 @@ blueprint:
 
 # Blueprint-Inputs sind keine Template-Variablen, daher hier exponieren.
 variables:
-  thermostat: !input thermostat
-  auto_helper: !input auto_helper
-  humidity_sensor: !input humidity_sensor
+  _thermostat: !input thermostat
+  _auto_helper: !input auto_helper
+  _humidity_sensor: !input humidity_sensor
 
 # Zustandsbasierte Entität (keine Trigger): sie rechnet sich neu, sobald sich
 # Thermostat, Helfer oder Feuchtesensor ändern.
 climate:
   - name: !input name
-    availability: >
-      {{ states(thermostat) not in ['unavailable', 'unknown'] and
-         states(auto_helper) not in ['unavailable', 'unknown'] }}
+    availability: >-
+      {{ states(_thermostat) not in ['unavailable', 'unknown'] and
+         states(_auto_helper) not in ['unavailable', 'unknown'] }}
     temperature_unit: "°C"
     min_temperature: !input min_temp
     max_temperature: !input max_temp
@@ -128,38 +128,40 @@ climate:
     hvac_modes: "{{ ['off', 'heat', 'auto'] }}"
     # Der Helfer ist führend: an = auto. Sonst kommt der Modus unverändert
     # vom Thermostat.
-    hvac_mode: >
-      {% set t = states(thermostat) %}
-      {% if is_state(auto_helper, 'on') %}
+    hvac_mode: >-
+      {% set t = states(_thermostat) %}
+      {% if is_state(_auto_helper, 'on') %}
         auto
       {% elif t in ['off', 'heat'] %}
         {{ t }}
       {% else %}
         {{ none }}
       {% endif %}
-    hvac_action: "{{ state_attr(thermostat, 'hvac_action') }}"
-    current_temperature: "{{ state_attr(thermostat, 'current_temperature') }}"
-    target_temperature: "{{ state_attr(thermostat, 'temperature') }}"
-    current_humidity: >
-      {% if humidity_sensor is string and humidity_sensor | length > 0 %}
-        {{ states(humidity_sensor) | float(none) }}
+    hvac_action: "{{ state_attr(_thermostat, 'hvac_action') }}"
+    current_temperature: "{{ state_attr(_thermostat, 'current_temperature') }}"
+    target_temperature: "{{ state_attr(_thermostat, 'temperature') }}"
+    current_humidity: >-
+      {% if _humidity_sensor is string and _humidity_sensor | length > 0 %}
+        {{ states(_humidity_sensor) | float(none) }}
       {% else %}
         {{ none }}
       {% endif %}
     set_hvac_mode:
-      # Erst den Helfer setzen, dann das Thermostat umschalten.
-      # auto schaltet das Thermostat real auf heat.
-      - action: "input_boolean.turn_{{ 'on' if hvac_mode == 'auto' else 'off' }}"
-        target:
-          entity_id: "{{ auto_helper }}"
+      # Erst das Thermostat umschalten, dann den Helfer setzen. Der Helfer
+      # schaltet den Wrapper auf auto, worauf die Heizungssteuerung schreibt;
+      # das Thermostat ist dann schon umgeschaltet, beide Befehle laufen nicht
+      # gleichzeitig. auto schaltet das Thermostat real auf heat.
       - action: climate.set_hvac_mode
         target:
-          entity_id: "{{ thermostat }}"
+          entity_id: "{{ _thermostat }}"
         data:
           hvac_mode: "{{ 'heat' if hvac_mode == 'auto' else hvac_mode }}"
+      - action: "input_boolean.turn_{{ 'on' if hvac_mode == 'auto' else 'off' }}"
+        target:
+          entity_id: "{{ _auto_helper }}"
     set_temperature:
       - action: climate.set_temperature
         target:
-          entity_id: "{{ thermostat }}"
+          entity_id: "{{ _thermostat }}"
         data:
           temperature: "{{ temperature }}"

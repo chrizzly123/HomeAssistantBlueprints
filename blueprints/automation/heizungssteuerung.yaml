@@ -10,7 +10,9 @@ blueprint:
     stehen.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
     bleibt der Sollwert unverändert und es wird eine Warnung ins Log
-    geschrieben.
+    geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
+    der Frostschutz bis zum nächsten Block stehen; der Heizplan sollte die
+    Woche lückenlos abdecken.
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
@@ -65,23 +67,34 @@ triggers:
 # Prüfen nur die Daten des Auslösers, daher hier und nicht in den Aktionen.
 conditions:
   # Neue Entscheidung: grund (Fenster) oder aktiv_seit (Block-Grenze) hat sich
-  # geändert. Nicht als Entscheidung zählen das erste Erscheinen des Sensors,
-  # Übergänge von/zu unavailable (Template-Reload des Sensors) und ein
-  # fehlendes aktiv_seit (Template-Reload des Heizplans). Den Start deckt der
-  # eigene Trigger ab.
+  # geändert, oder der Wert wechselt zwischen zwei Zahlen (z. B. wenn der
+  # Heizplan beim Start neu rechnet). Nicht als Entscheidung zählen das erste
+  # Erscheinen des Sensors, Übergänge von/zu unavailable (Template-Reload des
+  # Sensors) und fehlende Attribute (Template-Reload von Sensor oder
+  # Heizplan). Den Start deckt der eigene Trigger ab.
   - >-
     {% set f = trigger.get('from_state') %}
     {% set t = trigger.get('to_state') %}
-    {{ trigger.id != 'target'
-       or (f is not none and t is not none
-           and f.state != 'unavailable' and t.state != 'unavailable'
-           and (f.attributes.get('grund') != t.attributes.get('grund')
-                or none not in [f.attributes.get('aktiv_seit'), t.attributes.get('aktiv_seit')]
-                   and f.attributes.get('aktiv_seit') != t.attributes.get('aktiv_seit'))) }}
+    {% if trigger.id != 'target' %}
+      true
+    {% elif f is none or t is none or 'unavailable' in [f.state, t.state] %}
+      false
+    {% else %}
+      {% set fg, tg = f.attributes.get('grund'), t.attributes.get('grund') %}
+      {% set fa, ta = f.attributes.get('aktiv_seit'), t.attributes.get('aktiv_seit') %}
+      {% set neuer_grund = none not in [fg, tg] and fg != tg %}
+      {% set neuer_block = none not in [fa, ta] and fa != ta %}
+      {% set neuer_wert = is_number(f.state) and is_number(t.state) and f.state != t.state %}
+      {{ neuer_grund or neuer_block or neuer_wert }}
+    {% endif %}
   # Beim Template-Reload schreibt HA für den Wrapper kurz einen Platzhalter
   # unavailable mit restored: true. Ein echter Ausfall des Thermostats hat
-  # dieses Attribut nicht.
-  - "{{ trigger.id != 'thermostat' or not trigger.from_state.attributes.get('restored', false) }}"
+  # dieses Attribut nicht. Ohne from_state (Entität taucht neu auf) deckt den
+  # Start der eigene Trigger ab.
+  - >-
+    {% set f = trigger.get('from_state') %}
+    {{ trigger.id != 'thermostat'
+       or (f is not none and not f.attributes.get('restored', false)) }}
 
 actions:
   # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
