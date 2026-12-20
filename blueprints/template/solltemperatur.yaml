@@ -25,8 +25,8 @@ blueprint:
   description: >-
     Solltemperatur eines Raums: bei offenem Fenster der Frostschutz, sonst der
     Heizplan. Attribute: grund (fenster oder plan) und aktiv_seit (Beginn des
-    aktiven Heizplan-Blocks). Die Heizungssteuerung schreibt, wenn sich eines
-    davon ändert.
+    aktiven Heizplan-Blocks, nur bei grund: plan). Die Heizungssteuerung
+    schreibt, wenn sich eines davon ändert.
   domain: template
   homeassistant:
     min_version: "2024.11.0"
@@ -40,10 +40,10 @@ blueprint:
       selector:
         text:
 
-    # ── Geräte ──────────────────────────────────────────────────────────────
-    geraete:
-      name: "Geräte"
-      icon: mdi:thermostat
+    # ── Eingänge ────────────────────────────────────────────────────────────
+    sources:
+      name: "Eingänge"
+      icon: mdi:import
       input:
         schedule_sensor:
           name: "Heizplan-Sensor"
@@ -72,7 +72,7 @@ blueprint:
                     - opening
 
     # ── Temperaturen ────────────────────────────────────────────────────────
-    temperaturen:
+    temperatures:
       name: "Temperaturen"
       icon: mdi:snowflake-thermometer
       input:
@@ -105,4 +105,8 @@ sensor:
          else states(_schedule_sensor) | float(none) }}
     attributes:
       grund: "{{ 'fenster' if is_state(_window_sensor, 'on') else 'plan' }}"
-      aktiv_seit: "{{ state_attr(_schedule_sensor, 'aktiv_seit') }}"
+      # Nur bei grund: plan, damit bei offenem Fenster eine Block-Grenze nicht
+      # erneut den Frostschutz schreibt.
+      aktiv_seit: >-
+        {{ none if is_state(_window_sensor, 'on')
+           else state_attr(_schedule_sensor, 'aktiv_seit') }}

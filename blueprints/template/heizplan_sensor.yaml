@@ -104,6 +104,7 @@ triggers:
     entity_id: !input schedule
   - trigger: homeassistant
     event: start
+    id: start
 
 sensor:
   - name: !input name
@@ -131,19 +132,19 @@ sensor:
         {% set f = trigger.get('from_state') %}
         {% set t = trigger.get('to_state') %}
         {% set bad = ['unavailable', 'unknown'] %}
-        {% set grenze = f is not none and t is not none
+        {% set boundary = f is not none and t is not none
              and f.state not in bad and t.state not in bad
              and (f.attributes.get('next_event') != t.attributes.get('next_event')
                   or f.attributes.get('temperature') != t.attributes.get('temperature')) %}
-        {% if grenze %}
+        {% if boundary %}
           {# Ist der vorherige Block gerade um Mitternacht abgelaufen und
              bleibt alles gleich, ist es nur ein geteilter Nachtblock.
              "Abgelaufen" (now >= Ende) trennt das von einer Bearbeitung,
              die einen Block bis 24:00 tagsüber kürzt. #}
-          {% set ende = f.attributes.get('next_event') %}
-          {% set grenze = not (ende and ende.hour == 0 and ende.minute == 0
-                               and now() >= ende
+          {% set end = f.attributes.get('next_event') %}
+          {% set boundary = not (end and end.hour == 0 and end.minute == 0
+                               and now() >= end
                                and f.state == t.state
                                and f.attributes.get('temperature') == t.attributes.get('temperature')) %}
         {% endif %}
-        {{ now().isoformat() if grenze or not prev else prev }}
+        {{ now().isoformat() if boundary or not prev else prev }}

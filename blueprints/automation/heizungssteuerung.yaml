@@ -13,12 +13,18 @@ blueprint:
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
     der Frostschutz bis zum nächsten Block stehen; der Heizplan sollte die
     Woche lückenlos abdecken.
+    Einschränkung bei Thermostaten ohne den Blueprint "Climate mit virtuellem
+    Auto-Modus", deren Integration beim Start spät lädt: Beim Start sind sie
+    noch nicht erreichbar, und ihr Wiederkommen ist nicht von einem
+    Template-Reload zu unterscheiden (beides ein Platzhalter mit
+    restored: true). Ist eine Block-Grenze verstrichen, während HA aus war,
+    wird der Plan dann erst an der nächsten Entscheidung geschrieben.
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
-    geraete:
+    devices:
       name: "Geräte"
       icon: mdi:thermostat
       input:
@@ -57,6 +63,7 @@ triggers:
     id: target
   - trigger: homeassistant
     event: start
+    id: start
   # Wechsel in den Modus "auto", auch aus unavailable/unknown (Thermostat
   # wieder erreichbar).
   - trigger: state
@@ -82,15 +89,15 @@ conditions:
     {% else %}
       {% set fg, tg = f.attributes.get('grund'), t.attributes.get('grund') %}
       {% set fa, ta = f.attributes.get('aktiv_seit'), t.attributes.get('aktiv_seit') %}
-      {% set neuer_grund = none not in [fg, tg] and fg != tg %}
-      {% set neuer_block = none not in [fa, ta] and fa != ta %}
-      {% set neuer_wert = is_number(f.state) and is_number(t.state) and f.state != t.state %}
-      {{ neuer_grund or neuer_block or neuer_wert }}
+      {% set new_reason = none not in [fg, tg] and fg != tg %}
+      {% set new_block = none not in [fa, ta] and fa != ta %}
+      {% set new_value = is_number(f.state) and is_number(t.state) and f.state != t.state %}
+      {{ new_reason or new_block or new_value }}
     {% endif %}
   # Beim Template-Reload schreibt HA für den Wrapper kurz einen Platzhalter
-  # unavailable mit restored: true. Ein echter Ausfall des Thermostats hat
-  # dieses Attribut nicht. Ohne from_state (Entität taucht neu auf) deckt den
-  # Start der eigene Trigger ab.
+  # unavailable mit restored: true; das Wiederkommen ist dann kein neuer
+  # Modus. Ohne from_state (Entität taucht neu auf) deckt den Start der
+  # eigene Trigger ab.
   - >-
     {% set f = trigger.get('from_state') %}
     {{ trigger.id != 'thermostat'
@@ -124,6 +131,18 @@ actions:
   # ein Schreibvorgang noch unterwegs sein, der gemeldete Wert ist dann
   # veraltet. Geschrieben wird nur bei Entscheidungen, Start und Wechsel auf
   # "auto", also selten.
+  # Ohne grund ist es kein Solltemperatur-Sensor (z. B. der Heizplan-Sensor
+  # gewählt), das Fenster wirkt dann nicht.
+  - if: "{{ state_attr(_target_sensor, 'grund') is none }}"
+    then:
+      - action: system_log.write
+        data:
+          message: >-
+            Heizungssteuerung [{{ _climate_entity }}]:
+            {{ _target_sensor }} hat kein Attribut grund; ist das ein
+            Solltemperatur-Sensor?
+          level: warning
+
   - action: climate.set_temperature
     target:
       entity_id: !input climate_entity
