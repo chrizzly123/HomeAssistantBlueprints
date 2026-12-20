@@ -4,8 +4,8 @@ blueprint:
   description: >-
     Überträgt den Wert eines Solltemperatur-Sensors (Blueprint
     "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
-    Geschrieben wird, wenn sich die Entscheidung des Sensors ändert (Fenster
-    auf oder zu, Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
+    Geschrieben wird, wenn sich der Sensor ändert (Fenster auf oder zu,
+    Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
     von heat oder off in den Modus "auto". Ist das Thermostat gerade nicht
     erreichbar, wartet die Automation bis zu 24 Stunden darauf. Manuelle
     Änderungen am Thermostat bleiben bis zur nächsten Entscheidung stehen,
@@ -54,18 +54,18 @@ variables:
   _target_sensor: !input target_sensor
 
 triggers:
-  # Nur wenn sich die Entscheidung des Sensors ändert.
+  # Jede Änderung des Sensors, auch nur an Attributen: Der Sensor ändert sich
+  # genau dann, wenn geschrieben werden soll.
   - trigger: state
     entity_id: !input target_sensor
-    attribute: entscheidung
     id: "target"
-  # Rechnet der Heizplan beim Start neu, ändert sich entscheidung kurz danach,
+  # Rechnet der Heizplan beim Start neu, ändert sich der Sensor kurz danach,
   # und es wird ein zweites Mal geschrieben (zwei Läufe im Trace).
   - trigger: homeassistant
     event: start
     id: "start"
   # Nur der Wechsel von heat/off. Das Wiederkommen nach einem Ausfall oder
-  # einem Template-Reload ist keine neue Entscheidung; eine Entscheidung
+  # einem Template-Reload ist keine Änderung des Sensors; eine Änderung
   # während des Ausfalls schreibt der Lauf, der auf das Thermostat wartet.
   - trigger: state
     entity_id: !input climate_entity
@@ -76,9 +76,8 @@ triggers:
     id: "thermostat"
 
 conditions:
-  # Neue Entscheidung nur, wenn beide Seiten eine entscheidung haben: nicht
-  # beim Erscheinen oder Entfernen des Sensors und nicht beim Template-Reload
-  # von Sensor oder Heizplan.
+  # Beim Sensor nicht: Erscheinen, Entfernen und Übergänge von/zu
+  # unavailable (Template-Reload von Sensor oder Heizplan).
   - or:
       - condition: trigger
         id:
@@ -86,8 +85,7 @@ conditions:
           - "thermostat"
       - >-
         {{ trigger.from_state is not none and trigger.to_state is not none
-           and none not in [trigger.from_state.attributes.get('entscheidung'),
-                            trigger.to_state.attributes.get('entscheidung')] }}
+           and 'unavailable' not in [trigger.from_state.state, trigger.to_state.state] }}
 
 actions:
   # Das Thermostat ist beim Start oft noch nicht erreichbar (Integration lädt
