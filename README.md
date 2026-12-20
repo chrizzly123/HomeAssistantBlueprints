@@ -14,13 +14,13 @@ Blueprints für Home Assistant (Heizungssteuerung, virtueller Auto-Modus für Cl
 Die Blueprints arbeiten zusammen:
 
 - `heizplan_sensor` liefert die Temperatur laut Zeitplan-Helfer (Wochenplan im UI oder per YAML).
-- `solltemperatur` entscheidet, was im Raum gilt: offenes Fenster vor manueller Änderung vor Heizplan.
-- `heizungssteuerung` überträgt diesen Wert ins Thermostat, solange es im Modus `auto` ist.
+- `solltemperatur` entscheidet, was im Raum gilt: bei offenem Fenster der Frostschutz, sonst der Heizplan.
+- `heizungssteuerung` überträgt diesen Wert ins Thermostat, wenn sich die Entscheidung ändert und das Thermostat im Modus `auto` ist. Manuelle Änderungen bleiben bis dahin stehen.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
 ## Entwicklung
 
-Bezeichner im Code (Inputs, Variablen, Trigger-IDs) sind englisch, alles, was in HA angezeigt wird (Namen, Beschreibungen, Attribute wie `aktiv_seit` oder `steuerung`), ist deutsch.
+Bezeichner im Code (Inputs, Variablen, Trigger-IDs) sind englisch, alles, was in HA angezeigt wird (Namen, Beschreibungen, Attribute wie `aktiv_seit` oder `grund`), ist deutsch.
 
 CI prüft jeden Push und PR mit `yamllint`. Lokal:
 
