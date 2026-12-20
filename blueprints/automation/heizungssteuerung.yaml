@@ -6,17 +6,16 @@ blueprint:
     "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
     Geschrieben wird, wenn sich die Entscheidung des Sensors ändert (Fenster
     auf oder zu, Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
-    in den Modus "auto" (nach einem Ausfall des Thermostats nur, wenn in der
-    Zwischenzeit eine Entscheidung gefallen ist). Manuelle Änderungen am
-    Thermostat bleiben bis dahin stehen. Der Wert wird auf min_temp und
+    von heat oder off in den Modus "auto". Ist das Thermostat gerade nicht
+    erreichbar, wartet die Automation bis zu 24 Stunden darauf. Manuelle
+    Änderungen am Thermostat bleiben bis zur nächsten Entscheidung stehen,
+    auch über einen Funkaussetzer hinweg. Der Wert wird auf min_temp und
     max_temp des Thermostats begrenzt.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
     bleibt der Sollwert unverändert und es wird eine Warnung ins Log
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
     der Frostschutz bis zum nächsten Block stehen; der Heizplan sollte die
     Woche lückenlos abdecken.
-    Beim Start wartet die Automation bis zu 10 Minuten, bis das Thermostat
-    erreichbar ist.
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
@@ -49,6 +48,7 @@ blueprint:
                   integration: template
                   device_class: temperature
 
+
 variables:
   _climate_entity: !input climate_entity
   _target_sensor: !input target_sensor
@@ -58,84 +58,60 @@ triggers:
   - trigger: state
     entity_id: !input target_sensor
     attribute: entscheidung
-    id: target
+    id: "target"
   # Rechnet der Heizplan beim Start neu, ändert sich entscheidung kurz danach,
   # und es wird ein zweites Mal geschrieben (zwei Läufe im Trace).
   - trigger: homeassistant
     event: start
-    id: start
-  # Wechsel in den Modus "auto", auch aus unavailable/unknown (Thermostat
-  # wieder erreichbar).
+    id: "start"
+  # Nur der Wechsel von heat/off. Das Wiederkommen nach einem Ausfall oder
+  # einem Template-Reload ist keine neue Entscheidung; eine Entscheidung
+  # während des Ausfalls schreibt der Lauf, der auf das Thermostat wartet.
   - trigger: state
     entity_id: !input climate_entity
+    not_from:
+      - "unavailable"
+      - "unknown"
     to: "auto"
-    id: thermostat
+    id: "thermostat"
 
-# Prüfen die Daten des Auslösers und beim Thermostat zusätzlich den aktuellen
-# Solltemperatur-Sensor, daher vor dem Einreihen und nicht in den Aktionen.
 conditions:
+  # Neue Entscheidung nur, wenn beide Seiten eine entscheidung haben: nicht
+  # beim Erscheinen oder Entfernen des Sensors und nicht beim Template-Reload
+  # von Sensor oder Heizplan.
   - or:
       - condition: trigger
-        id: start
-
-      # Neue Entscheidung. Nicht beim Erscheinen oder Entfernen des Sensors
-      # und nicht bei fehlender entscheidung (Template-Reload von Sensor oder
-      # Heizplan).
-      - and:
-          - condition: trigger
-            id: target
-          - >-
-            {{ trigger.from_state is not none and trigger.to_state is not none
-               and none not in [trigger.from_state.attributes.get('entscheidung'),
-                                trigger.to_state.attributes.get('entscheidung')] }}
-
-      # Wechsel in den Modus "auto". Nicht beim Platzhalter mit
-      # restored: true, den HA beim Template-Reload des Wrappers und beim
-      # Start für noch nicht geladene Integrationen schreibt (den Start deckt
-      # der eigene Trigger ab), und nicht ohne from_state (Entität taucht neu
-      # auf).
-      - and:
-          - condition: trigger
-            id: thermostat
-          - >-
-            {{ trigger.from_state is not none
-               and not trigger.from_state.attributes.get('restored', false) }}
-          # Aus heat/off immer. Nach einem Ausfall nur, wenn sich der
-          # Solltemperatur-Sensor seitdem geändert hat, sonst würde jeder
-          # Funkaussetzer manuelle Änderungen überschreiben. last_updated
-          # ändert sich bei neuer Entscheidung, aber auch bei einem
-          # Template-Reload des Sensors (selten während eines Ausfalls, dann
-          # wird einmal geschrieben).
-          - or:
-              - "{{ trigger.from_state.state not in ['unavailable', 'unknown'] }}"
-              - >-
-                {{ states[_target_sensor] is not none
-                   and states[_target_sensor].last_updated > trigger.from_state.last_changed }}
+        id:
+          - "start"
+          - "thermostat"
+      - >-
+        {{ trigger.from_state is not none and trigger.to_state is not none
+           and none not in [trigger.from_state.attributes.get('entscheidung'),
+                            trigger.to_state.attributes.get('entscheidung')] }}
 
 actions:
-  # Beim Start ist das Thermostat oft noch nicht erreichbar (Integration lädt
-  # spät). Der Start-Lauf wartet darauf und liest danach den aktuellen Stand.
-  - if:
-      - condition: trigger
-        id: start
+  # Das Thermostat ist beim Start oft noch nicht erreichbar (Integration lädt
+  # spät) und kann zwischendurch ausfallen. Der Lauf wartet darauf und liest
+  # danach den aktuellen Stand.
+  - wait_template: "{{ states(_climate_entity) not in ['unavailable', 'unknown'] }}"
+    timeout: "24:00:00"
+    continue_on_timeout: true
+  - if: "{{ not wait.completed }}"
     then:
-      - wait_template: "{{ states(_climate_entity) not in ['unavailable', 'unknown'] }}"
-        timeout: "00:10:00"
-        continue_on_timeout: true
-      - if: "{{ not wait.completed }}"
-        then:
-          - action: system_log.write
-            data:
-              message: >-
-                Heizungssteuerung [{{ _climate_entity }}]: Thermostat 10 Minuten
-                nach dem Start nicht erreichbar -> Sollwert erst bei der
-                nächsten Entscheidung
-              level: warning
-          - stop: "Thermostat beim Start nicht erreichbar"
+      - action: system_log.write
+        data:
+          message: >-
+            Heizungssteuerung [{{ _climate_entity }}]: Thermostat seit 24
+            Stunden nicht erreichbar -> Sollwert erst bei der nächsten
+            Entscheidung
+          level: warning
+          logger: blueprints.heizungssteuerung
+      - stop: "Thermostat nicht erreichbar"
 
-  # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
-  # geprüft, ein eingereihter Lauf startet aber erst nach dem vorherigen
-  # (climate.set_temperature wartet bei Funk-Thermostaten auf das Gerät).
+  # In den Aktionen, nicht unter conditions: Die werden beim Auslösen
+  # geprüft, ein Lauf liest den Modus aber erst nach dem Warten bzw. nach dem
+  # vorherigen Lauf (climate.set_temperature wartet bei Funk-Thermostaten auf
+  # das Gerät).
   - condition: state
     entity_id: !input climate_entity
     state: "auto"
@@ -165,35 +141,23 @@ actions:
                 {{ _target_sensor }} hat keinen Wert
                 ({{ states(_target_sensor) }}) -> keine Änderung
               level: warning
+              logger: blueprints.heizungssteuerung
       - stop: "Solltemperatur ohne Wert"
 
   # Kein Vergleich mit dem Sollwert am Thermostat: Bei Funk-Thermostaten kann
   # ein Schreibvorgang noch unterwegs sein, der gemeldete Wert ist dann
   # veraltet. Geschrieben wird nur bei Entscheidungen, Start und Wechsel auf
   # "auto", also selten.
-  # Ohne grund ist es kein Solltemperatur-Sensor (z. B. der Heizplan-Sensor
-  # gewählt), das Fenster wirkt dann nicht.
-  - if: "{{ state_attr(_target_sensor, 'grund') is none }}"
-    then:
-      - action: system_log.write
-        data:
-          message: >-
-            Heizungssteuerung [{{ _climate_entity }}]:
-            {{ _target_sensor }} hat kein Attribut grund; ist das ein
-            Solltemperatur-Sensor?
-          level: warning
-
   - action: climate.set_temperature
     target:
       entity_id: "{{ _climate_entity }}"
     data:
       temperature: "{{ _target }}"
 
-# Jeder Lauf liest Modus und Sollwert beim Start (der Start-Lauf nach dem
-# Warten auf das Thermostat). Ein wartender Lauf reicht
-# daher: Er übernimmt alle Änderungen, die während des laufenden eintreffen;
-# weitere Auslöser werden verworfen. Die Reihenfolge der Schreibvorgänge
-# bleibt erhalten, der letzte setzt den aktuellen Sollwert.
+# Jeder Lauf liest Modus und Sollwert erst nach dem Warten. Ein wartender Lauf
+# reicht daher: Er übernimmt alle Änderungen, die während des laufenden
+# eintreffen; weitere Auslöser werden verworfen. Die Reihenfolge der
+# Schreibvorgänge bleibt erhalten, der letzte setzt den aktuellen Sollwert.
 mode: queued
 max: 2
 max_exceeded: silent
