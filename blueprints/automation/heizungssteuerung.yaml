@@ -15,9 +15,8 @@ blueprint:
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
     der Frostschutz bis zum nächsten Block stehen; der Heizplan sollte die
     Woche lückenlos abdecken.
-    Thermostate ohne den Blueprint "Climate mit virtuellem Auto-Modus", die
-    beim Start spät erreichbar sind, bekommen den Plan nach dem Start erst an
-    der nächsten Entscheidung.
+    Beim Start wartet die Automation bis zu 10 Minuten, bis das Thermostat
+    erreichbar ist.
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
@@ -60,6 +59,8 @@ triggers:
   - trigger: state
     entity_id: !input target_sensor
     id: target
+  # Rechnet der Heizplan beim Start neu, ändert sich entscheidung kurz danach,
+  # und es wird ein zweites Mal geschrieben (zwei Läufe im Trace).
   - trigger: homeassistant
     event: start
     id: start
@@ -73,37 +74,31 @@ triggers:
 # Prüfen nur die Daten des Auslösers, daher hier und nicht in den Aktionen.
 conditions:
   # Neue Entscheidung: Das Attribut entscheidung des Sensors hat sich
-  # geändert, oder der Wert wechselt zwischen zwei Zahlen (z. B. wenn der
-  # Heizplan beim Start neu rechnet). Nicht als Entscheidung zählen das erste
-  # Erscheinen des Sensors, Übergänge von/zu unavailable und eine fehlende
-  # entscheidung (Template-Reload von Sensor oder Heizplan). Den Start deckt
-  # der eigene Trigger ab.
+  # geändert. Nicht als Entscheidung zählen das erste Erscheinen des Sensors
+  # und eine fehlende entscheidung (Template-Reload von Sensor oder
+  # Heizplan). Den Start deckt der eigene Trigger ab.
   - >-
     {% set f = trigger.get('from_state') %}
     {% set t = trigger.get('to_state') %}
     {% if trigger.id != 'target' %}
       true
-    {% elif f is none or t is none or 'unavailable' in [f.state, t.state] %}
+    {% elif f is none or t is none %}
       false
     {% else %}
       {% set from_decision = f.attributes.get('entscheidung') %}
       {% set to_decision = t.attributes.get('entscheidung') %}
-      {% set new_decision = none not in [from_decision, to_decision]
-                            and from_decision != to_decision %}
-      {% set new_value = is_number(f.state) and is_number(t.state) and f.state != t.state %}
-      {{ new_decision or new_value }}
+      {{ none not in [from_decision, to_decision] and from_decision != to_decision }}
     {% endif %}
   # Wechsel in den Modus "auto": Aus heat/off immer schreiben. Nach einem
   # Ausfall (unavailable/unknown) nur, wenn während des Ausfalls eine
   # Entscheidung gefallen ist; last_updated des Solltemperatur-Sensors ändert
-  # sich nur bei neuer Entscheidung oder neuem Wert. Sonst würde jeder
-  # Funkaussetzer manuelle Änderungen überschreiben.
+  # sich bei neuer Entscheidung, aber auch bei einem Template-Reload des
+  # Sensors (selten während eines Ausfalls, dann wird einmal geschrieben).
+  # Sonst würde jeder Funkaussetzer manuelle Änderungen überschreiben.
   # Nicht beim Platzhalter mit restored: true, den HA beim Template-Reload des
-  # Wrappers schreibt. Denselben Platzhalter schreibt HA beim Start für
-  # Entitäten, deren Integration noch nicht geladen ist; ein direkt
-  # eingebundenes, spät ladendes Thermostat bekommt den Plan nach dem Start
-  # deshalb erst an der nächsten Entscheidung. Ohne from_state (Entität taucht
-  # neu auf) deckt den Start der eigene Trigger ab.
+  # Wrappers und beim Start für noch nicht geladene Integrationen schreibt;
+  # den Start deckt der eigene Trigger ab, der auf das Thermostat wartet.
+  # Ebenso ohne from_state (Entität taucht neu auf).
   - >-
     {% set f = trigger.get('from_state') %}
     {% set target_state = states[_target_sensor] %}
@@ -118,6 +113,14 @@ conditions:
     {% endif %}
 
 actions:
+  # Beim Start ist das Thermostat oft noch nicht erreichbar (Integration lädt
+  # spät). Der Start-Lauf wartet darauf und liest danach den aktuellen Stand.
+  - if: "{{ trigger.id == 'start' }}"
+    then:
+      - wait_template: "{{ states(_climate_entity) not in ['unavailable', 'unknown'] }}"
+        timeout: "00:10:00"
+        continue_on_timeout: false
+
   # Am Anfang der Aktionen, nicht unter conditions: Die werden beim Auslösen
   # geprüft, ein eingereihter Lauf startet aber erst nach dem vorherigen
   # (climate.set_temperature wartet bei Funk-Thermostaten auf das Gerät).
@@ -172,7 +175,8 @@ actions:
     data:
       temperature: "{{ _target }}"
 
-# Jeder Lauf liest Modus und Sollwert beim Start. Ein wartender Lauf reicht
+# Jeder Lauf liest Modus und Sollwert beim Start (der Start-Lauf nach dem
+# Warten auf das Thermostat). Ein wartender Lauf reicht
 # daher: Er übernimmt alle Änderungen, die während des laufenden eintreffen;
 # weitere Auslöser werden verworfen. Die Reihenfolge der Schreibvorgänge
 # bleibt erhalten, der letzte setzt den aktuellen Sollwert.

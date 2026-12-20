@@ -24,9 +24,10 @@ blueprint:
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur.yaml
   description: >-
     Solltemperatur eines Raums: bei offenem Fenster der Frostschutz, sonst der
-    Heizplan. Attribute: grund (fenster oder plan) und entscheidung (ändert
-    sich bei Fenster auf oder zu und an jeder Block-Grenze des Heizplans).
-    Die Heizungssteuerung schreibt, wenn sich entscheidung ändert.
+    Heizplan. Attribute: grund (fenster oder plan) zur Anzeige und
+    entscheidung (ändert sich bei Fenster auf oder zu, an jeder Block-Grenze
+    und bei neuem Wert). Die Heizungssteuerung schreibt, wenn sich
+    entscheidung ändert.
   domain: template
   homeassistant:
     min_version: "2024.11.0"
@@ -107,17 +108,17 @@ sensor:
          else states(_schedule_sensor) | float(none) }}
     attributes:
       grund: "{{ 'fenster' if is_state(_window_sensor, 'on') else 'plan' }}"
-      # Ändert sich bei jeder neuen Entscheidung (Fenster auf oder zu,
-      # Block-Grenze des Heizplans); darauf schreibt die Heizungssteuerung.
-      # Bei offenem Fenster ohne Block, damit eine Grenze nicht erneut den
-      # Frostschutz schreibt. Leer, solange der Heizplan kein aktiv_seit hat
-      # (Template-Reload).
+      # Alles, was das Schreiben auslöst: Fenster auf oder zu, Block-Grenze
+      # des Heizplans, neuer Wert (z. B. Neuberechnung beim Start, geänderter
+      # Frostschutz). Bei offenem Fenster ohne Block, damit eine Grenze nicht
+      # erneut den Frostschutz schreibt. Leer, solange der Heizplan kein
+      # aktiv_seit hat (Template-Reload).
       entscheidung: >-
         {% set since = state_attr(_schedule_sensor, 'aktiv_seit') %}
         {% if is_state(_window_sensor, 'on') %}
-          fenster
+          fenster {{ _window_open_temp }}
         {% elif since %}
-          plan {{ since }}
+          plan {{ since }} {{ states(_schedule_sensor) | float(none) }}
         {% else %}
           {{ none }}
         {% endif %}

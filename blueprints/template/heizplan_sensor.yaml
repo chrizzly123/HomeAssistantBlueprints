@@ -66,8 +66,9 @@ blueprint:
     zählt nicht, damit geteilte Nachtblöcke manuelle Änderungen nicht beenden.
     Bearbeitungen des Zeitplans, die den nächsten Wechsel verschieben oder
     die Temperatur des aktiven Blocks ändern, wirken wie eine Grenze.
-    Geänderte Inputs (z. B. ein anderer Zeitplan-Helfer) wirken erst mit der
-    nächsten Änderung des Zeitplans oder nach einem Neustart von HA.
+    Ein neu angelegter Sensor und geänderte Inputs (z. B. ein anderer
+    Zeitplan-Helfer) wirken erst mit der nächsten Änderung des Zeitplans oder
+    nach einem Neustart von HA; bis dahin ist der Sensor ggf. "unbekannt".
   domain: template
   homeassistant:
     min_version: "2025.5.0"
@@ -136,7 +137,8 @@ sensor:
         {% set boundary = f is not none and t is not none
              and f.state not in bad and t.state not in bad
              and (f.attributes.get('next_event') != t.attributes.get('next_event')
-                  or f.attributes.get('temperature') != t.attributes.get('temperature')) %}
+                  or f.attributes.get('temperature') | float(none)
+                     != t.attributes.get('temperature') | float(none)) %}
         {% if boundary %}
           {# Ist der vorherige Block gerade um Mitternacht abgelaufen und
              bleibt alles gleich, ist es nur ein geteilter Nachtblock.
@@ -146,6 +148,7 @@ sensor:
           {% set boundary = not (end and end.hour == 0 and end.minute == 0
                                and now() >= end
                                and f.state == t.state
-                               and f.attributes.get('temperature') == t.attributes.get('temperature')) %}
+                               and f.attributes.get('temperature') | float(none)
+                                   == t.attributes.get('temperature') | float(none)) %}
         {% endif %}
         {{ now().isoformat() if boundary or not prev else prev }}
