@@ -107,7 +107,8 @@ actions:
       - stop: "Thermostat nicht erreichbar"
 
   # In den Aktionen, nicht unter conditions: Die werden beim Auslösen
-  # geprüft, der Modus zählt aber erst nach dem Warten.
+  # geprüft, der Modus zählt aber erst nach dem Warten auf das Thermostat und
+  # auf den vorherigen Lauf.
   - condition: state
     entity_id: !input climate_entity
     state: "auto"
@@ -150,6 +151,6 @@ actions:
     data:
       temperature: "{{ _target }}"
 
-# Es zählt nur der neueste Stand: Ein neuer Auslöser bricht den laufenden Lauf
-# ab (auch einen, der noch auf das Thermostat wartet) und beginnt von vorn.
-mode: restart
+# Schreibvorgänge laufen nacheinander, damit der letzte Befehl am Thermostat
+# auch der neueste ist. Jeder Lauf liest den Sollwert erst, wenn er dran ist.
+mode: queued
