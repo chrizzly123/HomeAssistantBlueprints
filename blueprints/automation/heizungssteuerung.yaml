@@ -9,8 +9,7 @@ blueprint:
     von heat oder off in den Modus "auto". Ist das Thermostat gerade nicht
     erreichbar, wartet die Automation darauf. Manuelle Änderungen am
     Thermostat bleiben bis zur nächsten Änderung des Sensors stehen, auch über
-    einen Funkaussetzer hinweg. Der Wert wird auf min_temp und max_temp des
-    Thermostats begrenzt.
+    einen Funkaussetzer hinweg.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
     bleibt der Sollwert unverändert und es wird eine Warnung ins Log
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
@@ -106,17 +105,8 @@ actions:
     entity_id: !input climate_entity
     state: "auto"
 
-  # Auf den Bereich des Thermostats begrenzt, damit set_temperature einen
-  # zu niedrigen Frostschutz oder einen Tippfehler im Plan nicht ablehnt.
   - variables:
-      _target: >-
-        {% set value = states(_target_sensor) | float(none) %}
-        {% if value is none %}
-          {{ none }}
-        {% else %}
-          {{ [[value, state_attr(_climate_entity, 'min_temp') | float(value)] | max,
-              state_attr(_climate_entity, 'max_temp') | float(value)] | min }}
-        {% endif %}
+      _target: "{{ states(_target_sensor) | float(none) }}"
 
   - if: "{{ _target is none }}"
     then:

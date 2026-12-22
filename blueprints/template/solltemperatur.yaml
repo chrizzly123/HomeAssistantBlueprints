@@ -81,8 +81,9 @@ blueprint:
         window_open_temp:
           name: "Frostschutz bei offenem Fenster"
           description: >-
-            Gilt, solange das Fenster offen ist. Die Heizungssteuerung
-            begrenzt den Wert auf den Bereich des Thermostats.
+            Gilt, solange das Fenster offen ist. Muss im Bereich des
+            Thermostats liegen (min_temp), sonst lehnt HA den Wert mit einem
+            Fehler im Log ab.
           default: 5
           selector:
             number:
