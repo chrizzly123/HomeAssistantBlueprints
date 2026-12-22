@@ -30,8 +30,6 @@ blueprint:
     oder zu, Block-Grenze, neuer Planwert. Ein geänderter Frostschutz braucht
     einen Template-Reload und wird erst bei der nächsten Änderung geschrieben.
   domain: template
-  homeassistant:
-    min_version: "2024.11.0"
   input:
     name:
       name: "Name des Sensors"

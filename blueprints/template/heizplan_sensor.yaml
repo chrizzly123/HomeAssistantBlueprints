@@ -70,8 +70,6 @@ blueprint:
     Zeitplan-Helfer) wirken erst mit der nächsten Änderung des Zeitplans oder
     nach einem Neustart von HA; bis dahin ist der Sensor ggf. "unbekannt".
   domain: template
-  homeassistant:
-    min_version: "2025.5.0"
   input:
     name:
       name: "Name des Sensors"

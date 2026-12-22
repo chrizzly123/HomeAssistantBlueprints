@@ -16,8 +16,6 @@ blueprint:
     der Frostschutz bis zum nächsten Block stehen; der Heizplan sollte die
     Woche lückenlos abdecken.
   domain: automation
-  homeassistant:
-    min_version: "2024.10.0"
   input:
     # ── Geräte ──────────────────────────────────────────────────────────────
     devices:
