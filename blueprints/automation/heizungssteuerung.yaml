@@ -7,10 +7,10 @@ blueprint:
     Geschrieben wird, wenn sich der Sensor ändert (Fenster auf oder zu,
     Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
     von heat oder off in den Modus "auto". Ist das Thermostat gerade nicht
-    erreichbar, wartet die Automation bis zu 24 Stunden darauf. Manuelle
-    Änderungen am Thermostat bleiben bis zur nächsten Entscheidung stehen,
-    auch über einen Funkaussetzer hinweg. Der Wert wird auf min_temp und
-    max_temp des Thermostats begrenzt.
+    erreichbar, wartet die Automation darauf. Manuelle Änderungen am
+    Thermostat bleiben bis zur nächsten Änderung des Sensors stehen, auch über
+    einen Funkaussetzer hinweg. Der Wert wird auf min_temp und max_temp des
+    Thermostats begrenzt.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
     bleibt der Sollwert unverändert und es wird eine Warnung ins Log
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
@@ -76,8 +76,14 @@ triggers:
     id: "thermostat"
 
 conditions:
-  # Beim Sensor nicht: Erscheinen, Entfernen und Übergänge von/zu
-  # unavailable (Template-Reload von Sensor oder Heizplan).
+  # Start und Wechsel auf "auto" schreiben immer. Beim Sensor zählt nur eine
+  # echte Änderung: Beim Neuladen der Template-Entitäten wechselt er
+  # 21 -> unavailable -> 21, das darf einen von Hand gesetzten Wert nicht
+  # überschreiben. from_state fehlt, wenn der Sensor neu angelegt, to_state,
+  # wenn er entfernt wird.
+  # Nicht als not_from/not_to am Trigger: Damit ignoriert HA reine
+  # Attributänderungen, und eine Block-Grenze mit gleicher Temperatur würde
+  # nichts auslösen.
   - or:
       - condition: trigger
         id:
@@ -88,23 +94,10 @@ conditions:
            and 'unavailable' not in [trigger.from_state.state, trigger.to_state.state] }}
 
 actions:
-  # Das Thermostat ist beim Start oft noch nicht erreichbar (Integration lädt
-  # spät) und kann zwischendurch ausfallen. Der Lauf wartet darauf und liest
-  # danach den aktuellen Stand.
+  # Ist das Thermostat nicht erreichbar (Funkaussetzer, HA-Start), hier warten.
+  # Sonst ginge die Änderung verloren, und der Raum bliebe bis zur nächsten
+  # auf dem alten Wert.
   - wait_template: "{{ states(_climate_entity) not in ['unavailable', 'unknown'] }}"
-    timeout: "24:00:00"
-    continue_on_timeout: true
-  - if: "{{ not wait.completed }}"
-    then:
-      - action: system_log.write
-        data:
-          message: >-
-            Heizungssteuerung [{{ _climate_entity }}]: Thermostat seit 24
-            Stunden nicht erreichbar -> Sollwert erst bei der nächsten
-            Entscheidung
-          level: warning
-          logger: blueprints.heizungssteuerung
-      - stop: "Thermostat nicht erreichbar"
 
   # In den Aktionen, nicht unter conditions: Die werden beim Auslösen
   # geprüft, der Modus zählt aber erst nach dem Warten auf das Thermostat und
