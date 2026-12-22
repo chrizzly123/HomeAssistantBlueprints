@@ -124,12 +124,24 @@ actions:
   # ein Schreibvorgang noch unterwegs sein, der gemeldete Wert ist dann
   # veraltet. Geschrieben wird nur bei Entscheidungen, Start und Wechsel auf
   # "auto", also selten.
+  #
+  # Bekannte Lücken: Es wird einmal geschrieben und nicht geprüft, ob der Wert
+  # ankommt. In diesen Fällen bleibt ein falscher Wert bis zur nächsten
+  # Änderung stehen:
+  # - Das Schreiben schlägt fehl, z. B. weil das Thermostat weg ist, HA das
+  #   aber noch nicht bemerkt hat. Fehler im Log.
+  # - Der Wert wechselt schneller hin und zurück, als das Thermostat ihn
+  #   meldet (Fenster kurz auf und zu). Matter überspringt den zweiten Befehl,
+  #   weil noch der alte Wert gemeldet ist. Kein Hinweis im Log; dagegen hilft
+  #   ein Fenstersensor, der Öffnen und Schließen verzögert meldet.
+  # - Der Wrapper aus "Climate mit virtuellem Auto-Modus" führt gerade einen
+  #   anderen Befehl aus und verwirft diesen. "Already running" im Log.
   - action: climate.set_temperature
     target:
       entity_id: "{{ _climate_entity }}"
     data:
       temperature: "{{ _target }}"
 
-# Schreibvorgänge laufen nacheinander, damit der letzte Befehl am Thermostat
-# auch der neueste ist. Jeder Lauf liest den Sollwert erst, wenn er dran ist.
+# Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
+# liest den Sollwert erst, wenn er dran ist.
 mode: queued
