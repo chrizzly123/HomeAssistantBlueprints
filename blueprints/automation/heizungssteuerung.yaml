@@ -17,7 +17,6 @@ blueprint:
     Woche lückenlos abdecken.
   domain: automation
   input:
-    # ── Geräte ──────────────────────────────────────────────────────────────
     devices:
       name: "Geräte"
       icon: mdi:thermostat
@@ -45,14 +44,13 @@ blueprint:
                   integration: template
                   device_class: temperature
 
-
 variables:
   _climate_entity: !input climate_entity
   _target_sensor: !input target_sensor
 
 triggers:
-  # Jede Änderung des Sensors, auch nur an Attributen: Der Sensor ändert sich
-  # genau dann, wenn geschrieben werden soll.
+  # Jede Änderung des Sensors, auch nur an Attributen: Er ändert sich, wenn
+  # geschrieben werden soll. Auch das Umbenennen des Sensors löst aus.
   - trigger: state
     entity_id: !input target_sensor
     id: "target"

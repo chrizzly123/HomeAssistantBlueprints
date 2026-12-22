@@ -132,21 +132,21 @@ sensor:
         {% set f = trigger.get('from_state') %}
         {% set t = trigger.get('to_state') %}
         {% set bad = ['unavailable', 'unknown'] %}
-        {% set boundary = f is not none and t is not none
-             and f.state not in bad and t.state not in bad
-             and (f.attributes.get('next_event') != t.attributes.get('next_event')
-                  or f.attributes.get('temperature') | float(none)
-                     != t.attributes.get('temperature') | float(none)) %}
-        {% if boundary %}
-          {# Ist der vorherige Block gerade um Mitternacht abgelaufen und
-             bleibt alles gleich, ist es nur ein geteilter Nachtblock.
-             "Abgelaufen" (now >= Ende) trennt das von einer Bearbeitung,
-             die einen Block bis 24:00 tagsüber kürzt. #}
+        {% set boundary = false %}
+        {% if f is not none and t is not none
+              and f.state not in bad and t.state not in bad %}
           {% set end = f.attributes.get('next_event') %}
-          {% set boundary = not (end and end.hour == 0 and end.minute == 0
-                               and now() >= end
-                               and f.state == t.state
-                               and f.attributes.get('temperature') | float(none)
-                                   == t.attributes.get('temperature') | float(none)) %}
+          {% set same = f.state == t.state
+               and f.attributes.get('temperature') | float(none)
+                   == t.attributes.get('temperature') | float(none) %}
+          {# Der Block ist gerade um Mitternacht abgelaufen. "Abgelaufen"
+             (now >= Ende) trennt das von einer Bearbeitung, die einen Block
+             bis 24:00 tagsüber kürzt. #}
+          {% set midnight = end and end.hour == 0 and end.minute == 0
+                            and now() >= end %}
+          {# Bleibt um Mitternacht alles gleich, ist es nur ein geteilter
+             Nachtblock und keine Grenze. #}
+          {% set boundary = not same
+               or (end != t.attributes.get('next_event') and not midnight) %}
         {% endif %}
         {{ now().isoformat() if boundary or not prev else prev }}

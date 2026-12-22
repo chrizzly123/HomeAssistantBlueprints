@@ -25,10 +25,12 @@ blueprint:
   description: >-
     Solltemperatur eines Raums: bei offenem Fenster der Frostschutz, sonst der
     Heizplan. Das Attribut aktiv_seit ist der Beginn des aktiven
-    Heizplan-Blocks, bei offenem Fenster leer. Der Sensor ändert sich genau
-    dann, wenn die Heizungssteuerung schreiben soll: Fenster auf oder zu,
-    Block-Grenze, neuer Planwert. Ein geänderter Frostschutz braucht einen
-    Template-Reload und wird erst bei der nächsten Änderung geschrieben.
+    Heizplan-Blocks, bei offenem Fenster leer. Der Sensor ändert sich, wenn
+    die Heizungssteuerung schreiben soll: Fenster auf oder zu, Block-Grenze,
+    neuer Planwert. Ist der Heizplan-Sensor unavailable, ist es auch dieser
+    Sensor, und der Frostschutz wirkt so lange nicht. Ein geänderter
+    Frostschutz braucht einen Template-Reload und wird erst bei der nächsten
+    Änderung geschrieben.
   domain: template
   input:
     name:
@@ -40,7 +42,6 @@ blueprint:
       selector:
         text:
 
-    # ── Eingänge ────────────────────────────────────────────────────────────
     sources:
       name: "Eingänge"
       icon: mdi:import
@@ -71,7 +72,6 @@ blueprint:
                     - door
                     - opening
 
-    # ── Temperaturen ────────────────────────────────────────────────────────
     temperatures:
       name: "Temperaturen"
       icon: mdi:snowflake-thermometer
@@ -99,10 +99,11 @@ variables:
 # Zustandsbasiert (keine Trigger): rechnet sich neu, sobald sich Heizplan oder
 # Fenster ändern.
 #
-# Vertrag mit der Heizungssteuerung: Zustand und Attribute ändern sich genau
-# dann, wenn geschrieben werden soll (Fenster auf oder zu, Block-Grenze, neuer
-# Planwert). Solange der Heizplan unavailable ist (Template-Reload), ist es
-# auch dieser Sensor; das zählt nicht als Änderung.
+# Vertrag mit der Heizungssteuerung: Zustand und Attribute ändern sich, wenn
+# geschrieben werden soll (Fenster auf oder zu, Block-Grenze, neuer Planwert).
+# Auch das Umbenennen des Sensors zählt als Änderung. Solange der Heizplan
+# unavailable ist (Template-Reload), ist es auch dieser Sensor; das zählt
+# nicht als Änderung.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
