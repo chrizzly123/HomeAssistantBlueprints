@@ -49,54 +49,38 @@ variables:
   _target_sensor: !input target_sensor
 
 triggers:
-  # Jede Änderung des Sensors, auch nur an Attributen: Er ändert sich, wenn
-  # geschrieben werden soll. Auch das Umbenennen des Sensors löst aus.
   - trigger: state
     entity_id: !input target_sensor
-    id: "target"
-  # Rechnet der Heizplan beim Start neu, ändert sich der Sensor kurz danach,
-  # und es wird ein zweites Mal geschrieben (zwei Läufe im Trace).
   - trigger: homeassistant
     event: start
     id: "start"
-  # Nur der Wechsel von heat/off. Das Wiederkommen nach einem Ausfall oder
-  # einem Template-Reload ist keine Änderung des Sensors; eine Änderung
-  # während des Ausfalls schreibt der Lauf, der auf das Thermostat wartet.
+  # Nicht beim Wiederkommen nach einem Ausfall, sonst würde jeder Funkaussetzer
+  # einen von Hand gesetzten Wert überschreiben.
   - trigger: state
     entity_id: !input climate_entity
     not_from:
       - "unavailable"
       - "unknown"
     to: "auto"
-    id: "thermostat"
 
 conditions:
-  # Start und Wechsel auf "auto" schreiben immer. Beim Sensor zählt nur eine
-  # echte Änderung: Beim Neuladen der Template-Entitäten wechselt er
-  # 21 -> unavailable -> 21, das darf einen von Hand gesetzten Wert nicht
-  # überschreiben. from_state fehlt, wenn der Sensor neu angelegt, to_state,
-  # wenn er entfernt wird.
-  # Nicht als not_from/not_to am Trigger: Damit ignoriert HA reine
-  # Attributänderungen, und eine Block-Grenze mit gleicher Temperatur würde
-  # nichts auslösen.
+  # Beim Neuladen der Template-Entitäten wechselt der Sensor
+  # 21 -> unavailable -> 21. Das darf einen von Hand gesetzten Wert nicht
+  # überschreiben. Nicht als not_from/not_to am Trigger: Damit ignoriert HA
+  # reine Attributänderungen, und eine Block-Grenze mit gleicher Temperatur
+  # würde nichts auslösen.
   - or:
       - condition: trigger
-        id:
-          - "start"
-          - "thermostat"
+        id: "start"
       - >-
         {{ trigger.from_state is not none and trigger.to_state is not none
            and 'unavailable' not in [trigger.from_state.state, trigger.to_state.state] }}
 
 actions:
-  # Ist das Thermostat nicht erreichbar (Funkaussetzer, HA-Start), hier warten.
-  # Sonst ginge die Änderung verloren, und der Raum bliebe bis zur nächsten
-  # auf dem alten Wert.
+  # Sonst ginge die Änderung bei einem Funkaussetzer oder beim Start verloren.
   - wait_template: "{{ states(_climate_entity) not in ['unavailable', 'unknown'] }}"
 
-  # In den Aktionen, nicht unter conditions: Die werden beim Auslösen
-  # geprüft, der Modus zählt aber erst nach dem Warten auf das Thermostat und
-  # auf den vorherigen Lauf.
+  # Erst hier, weil der Modus nach dem Warten zählt, nicht beim Auslösen.
   - condition: state
     entity_id: !input climate_entity
     state: "auto"
@@ -106,8 +90,7 @@ actions:
 
   - if: "{{ _target is none }}"
     then:
-      # unavailable ist der Sensor kurz beim Template-Reload; Template- und
-      # YAML-Fehler, die ihn dauerhaft unavailable machen, meldet HA selbst.
+      # unavailable ist der Sensor kurz beim Neuladen, das ist kein Fehler.
       - if: "{{ not is_state(_target_sensor, 'unavailable') }}"
         then:
           - action: system_log.write
@@ -120,10 +103,8 @@ actions:
               logger: blueprints.heizungssteuerung
       - stop: "Solltemperatur ohne Wert"
 
-  # Kein Vergleich mit dem Sollwert am Thermostat: Bei Funk-Thermostaten kann
-  # ein Schreibvorgang noch unterwegs sein, der gemeldete Wert ist dann
-  # veraltet. Geschrieben wird nur bei Entscheidungen, Start und Wechsel auf
-  # "auto", also selten.
+  # Kein Vergleich mit dem Sollwert am Thermostat: Der ist veraltet, solange
+  # ein Schreibvorgang noch unterwegs ist.
   #
   # Bekannte Lücken: Es wird einmal geschrieben und nicht geprüft, ob der Wert
   # ankommt. In diesen Fällen bleibt ein falscher Wert bis zur nächsten
@@ -133,12 +114,16 @@ actions:
   # - Der Wert wechselt schneller hin und zurück, als das Thermostat ihn
   #   meldet (Fenster kurz auf und zu). Matter überspringt den zweiten Befehl,
   #   weil noch der alte Wert gemeldet ist. Kein Hinweis im Log; dagegen hilft
-  #   ein Fenstersensor, der Öffnen und Schließen verzögert meldet.
-  # - Der Wrapper aus "Climate mit virtuellem Auto-Modus" führt gerade einen
-  #   anderen Befehl aus und verwirft diesen. "Already running" im Log.
+  #   ein Fenstersensor, der Öffnen und Schließen verzögert meldet. Dasselbe
+  #   passiert, wenn bei offenem Fenster die Template-Entitäten neu geladen
+  #   werden und der Fenstersensor selbst ein Template ist: Er ist kurz
+  #   unavailable und gilt damit als zu.
+  # - Jemand stellt im selben Moment die Temperatur über den Wrapper aus
+  #   "Climate mit virtuellem Auto-Modus" ein. Der verwirft dann diesen
+  #   Befehl. "Already running" im Log.
   - action: climate.set_temperature
     target:
-      entity_id: "{{ _climate_entity }}"
+      entity_id: !input climate_entity
     data:
       temperature: "{{ _target }}"
 

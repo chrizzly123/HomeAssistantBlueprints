@@ -1,26 +1,11 @@
 # Ablage: config/blueprints/template/heizplan_sensor.yaml
 #
-# Stellt einen Zeitplan-Helfer (schedule) als Sensor bereit: Zustand =
-# Solltemperatur laut Zeitplan. Der Sensor setzt selbst nichts, er rechnet nur.
-# Er ist ein Eingang des Sensors "Solltemperatur".
+# Jeder Block im Zeitplan-Helfer bekommt unter "Zusätzliche Daten" die
+# Solltemperatur, z. B. "temperature: 21". Dezimalwerte mit Punkt (21.5).
+# Nachtblöcke werden um Mitternacht geteilt (22:00–24:00 und 00:00–06:00).
 #
-# Der Wochenplan wird im Zeitplan-Helfer gepflegt (Einstellungen > Geräte &
-# Dienste > Helfer > Zeitplan). Jeder Block bekommt unter "Zusätzliche Daten"
-# die Solltemperatur, z. B.:
-#
-#   temperature: 21
-#
-# Dezimalwerte mit Punkt (21.5). Mit Komma (21,5) ist der Wert Text, der
-# Sensor wird "unbekannt" und die Heizungssteuerung warnt.
-#
-# Der Zeitplan sollte die Woche lückenlos abdecken. Nachtblöcke über
-# Mitternacht werden geteilt (22:00–24:00 und 00:00–06:00); dieser Wechsel
-# um Mitternacht zählt nicht als Grenze. Aneinandergrenzende Blöcke tagsüber
-# mit gleicher Temperatur (z. B. 06–12 und 12–22, beide 21 °C) zählen
-# dagegen als Grenze und beenden manuelle Änderungen.
-#
-# Alternativ per YAML (z. B. in einem Package). YAML-Zeitpläne lassen sich im
-# UI nicht bearbeiten; nach Änderungen "Zeitpläne neu laden" ausführen.
+# Beispiel, z. B. in einem Package. Der Zeitplan kann auch im UI angelegt
+# werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan).
 #
 # schedule:
 #   wohnzimmer_heizplan:
@@ -47,13 +32,7 @@
 #         schedule: schedule.wohnzimmer_heizplan
 #     unique_id: wohnzimmer_heizplan
 #
-# Der Name bleibt kurz, den Raum liefert der Bereich, dem der Sensor im UI
-# zugeordnet wird. HA bildet die Entity-ID aus Bereich und Name
-# (sensor.wohnzimmer_heizplan).
-#
-# Mehrere Räume können denselben Zeitplan und denselben Sensor nutzen. Ein
-# solcher Sensor gehört keinem einzelnen Bereich an; dann trägt der Name den
-# Zweck (z. B. Heizplan Standard).
+# Mehrere Räume können sich einen Zeitplan und einen Sensor teilen.
 
 blueprint:
   name: "Heizplan als Sensor"
@@ -61,14 +40,9 @@ blueprint:
   description: >-
     Liest die Solltemperatur aus dem Attribut "temperature" (zusätzliche Daten)
     des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
-    Sensor "unbekannt". Das Attribut aktiv_seit ändert sich an jeder echten
-    Block-Grenze. Ein Blockwechsel um Mitternacht ohne Temperaturänderung
-    zählt nicht, damit geteilte Nachtblöcke manuelle Änderungen nicht beenden.
-    Bearbeitungen des Zeitplans, die den nächsten Wechsel verschieben oder
-    die Temperatur des aktiven Blocks ändern, wirken wie eine Grenze.
-    Ein neu angelegter Sensor und geänderte Inputs (z. B. ein anderer
-    Zeitplan-Helfer) wirken erst mit der nächsten Änderung des Zeitplans oder
-    nach einem Neustart von HA; bis dahin ist der Sensor ggf. "unbekannt".
+    Sensor "unbekannt". Das Attribut aktiv_bis ist das Ende des aktiven Blocks
+    und ändert sich dadurch an jeder Block-Grenze, auch bei gleicher
+    Temperatur und um Mitternacht.
   domain: template
   input:
     name:
@@ -93,60 +67,13 @@ blueprint:
 variables:
   _schedule: !input schedule
 
-# Triggerbasiert: Zustand und Attribute überstehen Neustarts und
-# Template-Reloads. Der Neustart berechnet nur den Zustand neu, ohne
-# Block-Grenze. Kein Trigger auf event_template_reloaded: HA legt die
-# Entitäten nach einem Reload in Tasks an, ohne darauf zu warten. Feuert ein
-# Trigger, bevor der Sensor wieder da ist, überspringt er die
-# Wiederherstellung (TriggerEntity.async_added_to_hass), und aktiv_seit würde
-# neu gesetzt. Geänderte Inputs wirken ab der nächsten Änderung des Zeitplans.
-triggers:
-  - trigger: state
-    entity_id: !input schedule
-  - trigger: homeassistant
-    event: start
-
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:calendar-clock
     state: >-
-      {% set t = state_attr(_schedule, 'temperature') %}
-      {{ t | float if is_state(_schedule, 'on') and is_number(t) else none }}
+      {{ state_attr(_schedule, 'temperature') | float(none)
+         if is_state(_schedule, 'on') else none }}
     attributes:
-      # Zeitpunkt der letzten echten Block-Grenze (next_event oder Temperatur
-      # des Zeitplans hat sich geändert). Die Heizungssteuerung schreibt daran
-      # den Sollwert und beendet so manuelle Änderungen.
-      # Keine Grenze: Neustart, Reload, Nichtverfügbarkeit des Zeitplans und
-      # ein Blockwechsel um 00:00 ohne Temperaturänderung (HA meldet das Ende
-      # eines Blocks bis 24:00 als next_event = 00:00 des Folgetags).
-      # Jede Bearbeitung des Zeitplans, die next_event verschiebt, zählt als
-      # Grenze und beendet manuelle Änderungen, ebenso eine geänderte
-      # Temperatur des aktiven Blocks.
-      # Liegt eine Grenze in der Zeit, in der HA aus ist, bleibt der alte
-      # Wert stehen (der Start ist keine Grenze); den Sollwert schreibt dann
-      # die Heizungssteuerung beim Start.
-      aktiv_seit: >-
-        {% set prev = this.attributes.get('aktiv_seit') %}
-        {% set f = trigger.get('from_state') %}
-        {% set t = trigger.get('to_state') %}
-        {% set bad = ['unavailable', 'unknown'] %}
-        {% set boundary = false %}
-        {% if f is not none and t is not none
-              and f.state not in bad and t.state not in bad %}
-          {% set end = f.attributes.get('next_event') %}
-          {% set same = f.state == t.state
-               and f.attributes.get('temperature') | float(none)
-                   == t.attributes.get('temperature') | float(none) %}
-          {# Der Block ist gerade um Mitternacht abgelaufen. "Abgelaufen"
-             (now >= Ende) trennt das von einer Bearbeitung, die einen Block
-             bis 24:00 tagsüber kürzt. #}
-          {% set midnight = end and end.hour == 0 and end.minute == 0
-                            and now() >= end %}
-          {# Bleibt um Mitternacht alles gleich, ist es nur ein geteilter
-             Nachtblock und keine Grenze. #}
-          {% set boundary = not same
-               or (end != t.attributes.get('next_event') and not midnight) %}
-        {% endif %}
-        {{ now().isoformat() if boundary or not prev else prev }}
+      aktiv_bis: "{{ state_attr(_schedule, 'next_event') }}"

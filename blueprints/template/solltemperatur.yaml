@@ -1,12 +1,6 @@
 # Ablage: config/blueprints/template/solltemperatur.yaml
 #
-# Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
-# der Frostschutz, sonst der Heizplan. Der Sensor setzt selbst nichts; die
-# Automation "Heizungssteuerung" überträgt seinen Wert ins Thermostat, wenn
-# sich der Sensor ändert. Dazwischen bleiben manuelle Änderungen am Thermostat
-# stehen.
-#
-# Nutzung (z. B. in einem Package):
+# Beispiel, z. B. in einem Package:
 #
 # template:
 #   - use_blueprint:
@@ -23,14 +17,10 @@ blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur.yaml
   description: >-
-    Solltemperatur eines Raums: bei offenem Fenster der Frostschutz, sonst der
-    Heizplan. Das Attribut aktiv_seit ist der Beginn des aktiven
-    Heizplan-Blocks, bei offenem Fenster leer. Der Sensor ändert sich, wenn
-    die Heizungssteuerung schreiben soll: Fenster auf oder zu, Block-Grenze,
-    neuer Planwert. Ist der Heizplan-Sensor unavailable, ist es auch dieser
-    Sensor, und der Frostschutz wirkt so lange nicht. Ein geänderter
-    Frostschutz braucht einen Template-Reload und wird erst bei der nächsten
-    Änderung geschrieben.
+    Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
+    der Frostschutz, sonst der Heizplan. Ist der Heizplan-Sensor unavailable,
+    ist es auch dieser Sensor, und der Frostschutz wirkt so lange nicht. Ein
+    geänderter Frostschutz wird erst bei der nächsten Änderung geschrieben.
   domain: template
   input:
     name:
@@ -96,14 +86,9 @@ variables:
   _window_sensor: !input window_sensor
   _window_open_temp: !input window_open_temp
 
-# Zustandsbasiert (keine Trigger): rechnet sich neu, sobald sich Heizplan oder
-# Fenster ändern.
-#
-# Vertrag mit der Heizungssteuerung: Zustand und Attribute ändern sich, wenn
-# geschrieben werden soll (Fenster auf oder zu, Block-Grenze, neuer Planwert).
-# Auch das Umbenennen des Sensors zählt als Änderung. Solange der Heizplan
-# unavailable ist (Template-Reload), ist es auch dieser Sensor; das zählt
-# nicht als Änderung.
+# Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
+# reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
+# werden soll.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
@@ -114,9 +99,9 @@ sensor:
       {{ _window_open_temp if is_state(_window_sensor, 'on')
          else states(_schedule_sensor) | float(none) }}
     attributes:
-      # Beginn des aktiven Heizplan-Blocks. Damit ändert sich der Sensor auch
-      # an einer Grenze mit gleicher Temperatur. Bei offenem Fenster leer,
-      # damit eine Grenze nicht erneut den Frostschutz schreibt.
-      aktiv_seit: >-
+      # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
+      # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
+      # schreiben.
+      aktiv_bis: >-
         {{ none if is_state(_window_sensor, 'on')
-           else state_attr(_schedule_sensor, 'aktiv_seit') }}
+           else state_attr(_schedule_sensor, 'aktiv_bis') }}
