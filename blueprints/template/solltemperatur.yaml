@@ -24,11 +24,11 @@ blueprint:
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur.yaml
   description: >-
     Solltemperatur eines Raums: bei offenem Fenster der Frostschutz, sonst der
-    Heizplan. Attribute: grund (fenster oder plan) und aktiv_seit (Beginn des
-    aktiven Heizplan-Blocks, bei offenem Fenster leer). Der Sensor ändert
-    sich genau dann, wenn die Heizungssteuerung schreiben soll: Fenster auf
-    oder zu, Block-Grenze, neuer Planwert. Ein geänderter Frostschutz braucht
-    einen Template-Reload und wird erst bei der nächsten Änderung geschrieben.
+    Heizplan. Das Attribut aktiv_seit ist der Beginn des aktiven
+    Heizplan-Blocks, bei offenem Fenster leer. Der Sensor ändert sich genau
+    dann, wenn die Heizungssteuerung schreiben soll: Fenster auf oder zu,
+    Block-Grenze, neuer Planwert. Ein geänderter Frostschutz braucht einen
+    Template-Reload und wird erst bei der nächsten Änderung geschrieben.
   domain: template
   input:
     name:
@@ -113,7 +113,6 @@ sensor:
       {{ _window_open_temp if is_state(_window_sensor, 'on')
          else states(_schedule_sensor) | float(none) }}
     attributes:
-      grund: "{{ 'fenster' if is_state(_window_sensor, 'on') else 'plan' }}"
       # Beginn des aktiven Heizplan-Blocks. Damit ändert sich der Sensor auch
       # an einer Grenze mit gleicher Temperatur. Bei offenem Fenster leer,
       # damit eine Grenze nicht erneut den Frostschutz schreibt.
