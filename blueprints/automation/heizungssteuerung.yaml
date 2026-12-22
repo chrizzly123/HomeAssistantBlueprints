@@ -77,8 +77,12 @@ conditions:
            and 'unavailable' not in [trigger.from_state.state, trigger.to_state.state] }}
 
 actions:
-  # Sonst ginge die Änderung bei einem Funkaussetzer oder beim Start verloren.
-  - wait_template: "{{ states(_climate_entity) not in ['unavailable', 'unknown'] }}"
+  # Sonst ginge die Änderung bei einem Funkaussetzer, beim Neuladen oder beim
+  # Start verloren. Auf unknown beim Sensor wird nicht gewartet: Dann hat der
+  # Heizplan keine Temperatur, das meldet die Warnung unten.
+  - wait_template: >-
+      {{ states(_climate_entity) not in ['unavailable', 'unknown']
+         and not is_state(_target_sensor, 'unavailable') }}
 
   # Erst hier, weil der Modus nach dem Warten zählt, nicht beim Auslösen.
   - condition: state
@@ -90,17 +94,14 @@ actions:
 
   - if: "{{ _target is none }}"
     then:
-      # unavailable ist der Sensor kurz beim Neuladen, das ist kein Fehler.
-      - if: "{{ not is_state(_target_sensor, 'unavailable') }}"
-        then:
-          - action: system_log.write
-            data:
-              message: >-
-                Heizungssteuerung [{{ _climate_entity }}]:
-                {{ _target_sensor }} hat keinen Wert
-                ({{ states(_target_sensor) }}) -> keine Änderung
-              level: warning
-              logger: blueprints.heizungssteuerung
+      - action: system_log.write
+        data:
+          message: >-
+            Heizungssteuerung [{{ _climate_entity }}]:
+            {{ _target_sensor }} hat keinen Wert
+            ({{ states(_target_sensor) }}) -> keine Änderung
+          level: warning
+          logger: blueprints.heizungssteuerung
       - stop: "Solltemperatur ohne Wert"
 
   # Kein Vergleich mit dem Sollwert am Thermostat: Der ist veraltet, solange
@@ -114,10 +115,15 @@ actions:
   # - Der Wert wechselt schneller hin und zurück, als das Thermostat ihn
   #   meldet (Fenster kurz auf und zu). Matter überspringt den zweiten Befehl,
   #   weil noch der alte Wert gemeldet ist. Kein Hinweis im Log; dagegen hilft
-  #   ein Fenstersensor, der Öffnen und Schließen verzögert meldet. Dasselbe
-  #   passiert, wenn bei offenem Fenster die Template-Entitäten neu geladen
-  #   werden und der Fenstersensor selbst ein Template ist: Er ist kurz
-  #   unavailable und gilt damit als zu.
+  #   ein Fenstersensor, der Öffnen und Schließen verzögert meldet.
+  # - Bei offenem Fenster werden die Template-Entitäten neu geladen, und der
+  #   Fenstersensor ist selbst ein Template. Er ist dann kurz unavailable und
+  #   gilt als zu, der Planwert wird geschrieben. Der Frostschutz danach wird
+  #   von Matter übersprungen (siehe oben) oder löst nichts aus, weil der
+  #   Sollwert-Sensor direkt von unavailable kommt.
+  # - Während eines Ausfalls des Thermostats wechselt der Modus auf auto, weil
+  #   jemand den Helfer des Wrappers direkt schaltet. Das Wiederkommen löst
+  #   nichts aus.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper aus
   #   "Climate mit virtuellem Auto-Modus" ein. Der verwirft dann diesen
   #   Befehl. "Already running" im Log.

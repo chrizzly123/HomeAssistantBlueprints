@@ -11,7 +11,10 @@
 #         window_sensor: binary_sensor.wohnzimmer_fenster
 #     unique_id: wohnzimmer_solltemperatur
 #
-# unique_id ist nötig, damit sich ein Bereich zuordnen lässt.
+# unique_id ist nötig, damit sich ein Bereich zuordnen lässt und damit ein
+# Neuladen der Template-Entitäten keinen von Hand gesetzten Wert überschreibt:
+# Ohne unique_id entfernt HA den Sensor dabei, statt ihn auf unavailable zu
+# setzen.
 
 blueprint:
   name: "Solltemperatur"

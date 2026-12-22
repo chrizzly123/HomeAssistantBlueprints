@@ -32,6 +32,11 @@
 #         schedule: schedule.wohnzimmer_heizplan
 #     unique_id: wohnzimmer_heizplan
 #
+# unique_id ist nötig, damit sich ein Bereich zuordnen lässt und damit ein
+# Neuladen der Template-Entitäten keinen von Hand gesetzten Wert überschreibt:
+# Ohne unique_id entfernt HA den Sensor dabei, statt ihn auf unavailable zu
+# setzen.
+#
 # Mehrere Räume können sich einen Zeitplan und einen Sensor teilen.
 
 blueprint:
@@ -42,7 +47,8 @@ blueprint:
     des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
     Sensor "unbekannt". Das Attribut aktiv_bis ist das Ende des aktiven Blocks
     und ändert sich dadurch an jeder Block-Grenze, auch bei gleicher
-    Temperatur und um Mitternacht.
+    Temperatur und um Mitternacht. Außerhalb von Blöcken ist es der Beginn des
+    nächsten Blocks.
   domain: template
   input:
     name:

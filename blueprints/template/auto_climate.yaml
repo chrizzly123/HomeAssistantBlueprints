@@ -153,20 +153,20 @@ climate:
         then:
           - action: input_boolean.turn_off
             target:
-              entity_id: "{{ _auto_helper }}"
+              entity_id: !input auto_helper
       - action: climate.set_hvac_mode
         target:
-          entity_id: "{{ _thermostat }}"
+          entity_id: !input thermostat
         data:
           hvac_mode: "{{ 'heat' if hvac_mode == 'auto' else hvac_mode }}"
       - if: "{{ hvac_mode == 'auto' }}"
         then:
           - action: input_boolean.turn_on
             target:
-              entity_id: "{{ _auto_helper }}"
+              entity_id: !input auto_helper
     set_temperature:
       - action: climate.set_temperature
         target:
-          entity_id: "{{ _thermostat }}"
+          entity_id: !input thermostat
         data:
           temperature: "{{ temperature }}"
