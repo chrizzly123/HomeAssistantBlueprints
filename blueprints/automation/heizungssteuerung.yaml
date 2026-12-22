@@ -107,9 +107,7 @@ actions:
       - stop: "Thermostat nicht erreichbar"
 
   # In den Aktionen, nicht unter conditions: Die werden beim Auslösen
-  # geprüft, ein Lauf liest den Modus aber erst nach dem Warten bzw. nach dem
-  # vorherigen Lauf (climate.set_temperature wartet bei Funk-Thermostaten auf
-  # das Gerät).
+  # geprüft, der Modus zählt aber erst nach dem Warten.
   - condition: state
     entity_id: !input climate_entity
     state: "auto"
@@ -152,10 +150,6 @@ actions:
     data:
       temperature: "{{ _target }}"
 
-# Jeder Lauf liest Modus und Sollwert erst nach dem Warten. Ein wartender Lauf
-# reicht daher: Er übernimmt alle Änderungen, die während des laufenden
-# eintreffen; weitere Auslöser werden verworfen. Die Reihenfolge der
-# Schreibvorgänge bleibt erhalten, der letzte setzt den aktuellen Sollwert.
-mode: queued
-max: 2
-max_exceeded: silent
+# Es zählt nur der neueste Stand: Ein neuer Auslöser bricht den laufenden Lauf
+# ab (auch einen, der noch auf das Thermostat wartet) und beginnt von vorn.
+mode: restart
