@@ -8,8 +8,8 @@ blueprint:
     Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
     von heat oder off in den Modus "auto". Ist das Thermostat gerade nicht
     erreichbar, wartet die Automation darauf. Manuelle Änderungen am
-    Thermostat bleiben bis zur nächsten Änderung des Sensors stehen, auch über
-    einen Funkaussetzer hinweg.
+    Thermostat bleiben bis zur nächsten Änderung des Sensors oder bis zum
+    nächsten Start von HA stehen, auch über einen Funkaussetzer hinweg.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
     bleibt der Sollwert unverändert und es wird eine Warnung ins Log
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
@@ -54,14 +54,13 @@ triggers:
   - trigger: homeassistant
     event: start
     id: "start"
-  # Nicht beim Wiederkommen nach einem Ausfall, sonst würde jeder Funkaussetzer
-  # einen von Hand gesetzten Wert überschreiben.
-  - trigger: state
-    entity_id: !input climate_entity
-    not_from:
-      - "unavailable"
-      - "unknown"
-    to: "auto"
+  # Löst beim Wiederkommen nach einem Ausfall nicht aus. Ein Funkaussetzer
+  # überschreibt also keinen von Hand gesetzten Wert.
+  - trigger: climate.hvac_mode_changed
+    target:
+      entity_id: !input climate_entity
+    options:
+      hvac_mode: "auto"
 
 conditions:
   # Beim Neuladen der Template-Entitäten wechselt der Sensor
@@ -91,6 +90,7 @@ actions:
 
   - variables:
       _target: "{{ states(_target_sensor) | float(none) }}"
+      _previous: "{{ state_attr(_climate_entity, 'temperature') }}"
 
   - if: "{{ _target is none }}"
     then:
@@ -104,34 +104,28 @@ actions:
           logger: blueprints.heizungssteuerung
       - stop: "Solltemperatur ohne Wert"
 
-  # Kein Vergleich mit dem Sollwert am Thermostat: Der ist veraltet, solange
-  # ein Schreibvorgang noch unterwegs ist.
-  #
-  # Bekannte Lücken: Es wird einmal geschrieben und nicht geprüft, ob der Wert
-  # ankommt. In diesen Fällen bleibt ein falscher Wert bis zur nächsten
-  # Änderung stehen:
-  # - Das Schreiben schlägt fehl, z. B. weil das Thermostat weg ist, HA das
-  #   aber noch nicht bemerkt hat. Fehler im Log.
-  # - Der Wert wechselt schneller hin und zurück, als das Thermostat ihn
-  #   meldet (Fenster kurz auf und zu). Matter überspringt den zweiten Befehl,
-  #   weil noch der alte Wert gemeldet ist. Kein Hinweis im Log; dagegen hilft
-  #   ein Fenstersensor, der Öffnen und Schließen verzögert meldet.
-  # - Bei offenem Fenster werden die Template-Entitäten neu geladen, und der
-  #   Fenstersensor ist selbst ein Template. Er ist dann kurz unavailable und
-  #   gilt als zu, der Planwert wird geschrieben. Der Frostschutz danach wird
-  #   von Matter übersprungen (siehe oben) oder löst nichts aus, weil der
-  #   Sollwert-Sensor direkt von unavailable kommt.
-  # - Während eines Ausfalls des Thermostats wechselt der Modus auf auto, weil
-  #   jemand den Helfer des Wrappers direkt schaltet. Das Wiederkommen löst
-  #   nichts aus.
-  # - Jemand stellt im selben Moment die Temperatur über den Wrapper aus
-  #   "Climate mit virtuellem Auto-Modus" ein. Der verwirft dann diesen
-  #   Befehl. "Already running" im Log.
+  # Bekannte Lücken, der falsche Wert bleibt bis zur nächsten Änderung:
+  # - Das Schreiben schlägt fehl. Fehler im Log.
+  # - Die Template-Entitäten werden bei offenem Fenster neu geladen, und der
+  #   Fenstersensor ist selbst ein Template: Er gilt kurz als zu.
+  # - Alle YAML-Konfigurationen werden neu geladen: Das kann den Wrapper aus
+  #   "Climate mit virtuellem Auto-Modus" mitten im Schreiben abbrechen.
+  # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto.
+  # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
+  #   "Already running" im Log.
   - action: climate.set_temperature
     target:
       entity_id: !input climate_entity
     data:
       temperature: "{{ _target }}"
+
+  # Bis das Thermostat den neuen Wert meldet, vergleicht Matter mit dem alten
+  # und würde den nächsten Befehl womöglich überspringen. Meldet es nie etwas
+  # anderes, geht es erst weiter, wenn sich der Sollwert ändert oder das
+  # Thermostat kurz weg war.
+  - wait_template: >-
+      {{ state_attr(_climate_entity, 'temperature') != _previous
+         or _target == _previous }}
 
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.

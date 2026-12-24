@@ -54,8 +54,11 @@ blueprint:
           name: "Fenster-Sensor"
           description: >-
             Binärer Sensor, der "on" wird, wenn das Fenster offen ist. Ist er
-            unavailable oder unknown, gilt das Fenster als zu. Empfohlen: mit
-            delay_off-Wrapper versehen, damit es nicht zu Flackern kommt.
+            unavailable oder unknown, gilt das Fenster als zu. Am
+            besten den Sensor direkt wählen: Ist er selbst ein Template (z. B.
+            für delay_off), gilt das Fenster beim Neuladen der
+            Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
+            ohne Frostschutz bleiben.
           selector:
             entity:
               filter:

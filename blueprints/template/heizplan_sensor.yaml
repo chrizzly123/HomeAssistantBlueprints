@@ -5,7 +5,9 @@
 # Nachtblöcke werden um Mitternacht geteilt (22:00–24:00 und 00:00–06:00).
 #
 # Beispiel, z. B. in einem Package. Der Zeitplan kann auch im UI angelegt
-# werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan).
+# werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan). Nach
+# Änderungen im YAML "Zeitpläne neu laden" ausführen, nicht alle
+# YAML-Konfigurationen: Sonst kann der neue Wert verloren gehen.
 #
 # schedule:
 #   wohnzimmer_heizplan:

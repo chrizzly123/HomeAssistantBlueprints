@@ -15,7 +15,7 @@ Die Blueprints arbeiten zusammen:
 
 - `heizplan_sensor` liefert die Temperatur laut Zeitplan-Helfer (Wochenplan im UI oder per YAML).
 - `solltemperatur` entscheidet, was im Raum gilt: bei offenem Fenster der Frostschutz, sonst der Heizplan.
-- `heizungssteuerung` überträgt diesen Wert ins Thermostat, wenn sich die Entscheidung ändert und das Thermostat im Modus `auto` ist. Manuelle Änderungen bleiben bis dahin stehen.
+- `heizungssteuerung` überträgt diesen Wert ins Thermostat, wenn sich die Entscheidung ändert und das Thermostat im Modus `auto` ist. Manuelle Änderungen bleiben bis dahin oder bis zum nächsten HA-Start stehen.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
 ## Entwicklung
