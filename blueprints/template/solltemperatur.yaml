@@ -1,0 +1,113 @@
+# Ablage: config/blueprints/template/solltemperatur.yaml
+#
+# Beispiel, z. B. in einem Package:
+#
+# template:
+#   - use_blueprint:
+#       path: solltemperatur.yaml
+#       input:
+#         name: Solltemperatur
+#         schedule_sensor: sensor.wohnzimmer_heizplan
+#         window_sensor: binary_sensor.wohnzimmer_fenster
+#     unique_id: wohnzimmer_solltemperatur
+#
+# unique_id ist nötig, damit sich ein Bereich zuordnen lässt und damit ein
+# Neuladen der Template-Entitäten keinen von Hand gesetzten Wert überschreibt:
+# Ohne unique_id entfernt HA den Sensor dabei, statt ihn auf unavailable zu
+# setzen.
+
+blueprint:
+  name: "Solltemperatur"
+  source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur.yaml
+  description: >-
+    Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
+    der Frostschutz, sonst der Heizplan. Ist der Heizplan-Sensor unavailable,
+    ist es auch dieser Sensor, und der Frostschutz wirkt so lange nicht. Ein
+    geänderter Frostschutz wird erst bei der nächsten Änderung geschrieben.
+  domain: template
+  input:
+    name:
+      name: "Name des Sensors"
+      description: >-
+        Anzeigename ohne Raum (z. B. Solltemperatur). Den Raum liefert der
+        Bereich; HA bildet die Entity-ID aus Bereich und Name.
+      default: "Solltemperatur"
+      selector:
+        text:
+
+    sources:
+      name: "Eingänge"
+      icon: mdi:import
+      input:
+        schedule_sensor:
+          name: "Heizplan-Sensor"
+          description: >-
+            Sensor aus dem Blueprint "Heizplan als Sensor". Nicht einen
+            Solltemperatur-Sensor wählen: Die Auswahl zeigt beide.
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  integration: template
+                  device_class: temperature
+        window_sensor:
+          name: "Fenster-Sensor"
+          description: >-
+            Binärer Sensor, der "on" wird, wenn das Fenster offen ist. Ist er
+            unavailable oder unknown, gilt das Fenster als zu. Am
+            besten den Sensor direkt wählen: Ist er selbst ein Template (z. B.
+            für delay_off), gilt das Fenster beim Neuladen der
+            Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
+            ohne Frostschutz bleiben.
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class:
+                    - window
+                    - door
+                    - opening
+
+    temperatures:
+      name: "Temperaturen"
+      icon: mdi:snowflake-thermometer
+      input:
+        window_open_temp:
+          name: "Frostschutz bei offenem Fenster"
+          description: >-
+            Gilt, solange das Fenster offen ist. Muss im Bereich des
+            Thermostats liegen (min_temp), sonst lehnt HA den Wert mit einem
+            Fehler im Log ab.
+          default: 5
+          selector:
+            number:
+              min: 5
+              max: 15
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+variables:
+  _schedule_sensor: !input schedule_sensor
+  _window_sensor: !input window_sensor
+  _window_open_temp: !input window_open_temp
+
+# Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
+# reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
+# werden soll.
+sensor:
+  - name: !input name
+    unit_of_measurement: "°C"
+    device_class: temperature
+    icon: mdi:thermostat
+    availability: "{{ not is_state(_schedule_sensor, 'unavailable') }}"
+    state: >-
+      {{ _window_open_temp if is_state(_window_sensor, 'on')
+         else states(_schedule_sensor) | float(none) }}
+    attributes:
+      # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
+      # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
+      # schreiben.
+      aktiv_bis: >-
+        {{ none if is_state(_window_sensor, 'on')
+           else state_attr(_schedule_sensor, 'aktiv_bis') }}
