@@ -8,8 +8,8 @@ blueprint:
     Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
     von heat oder off in den Modus "auto". Ist das Thermostat gerade nicht
     erreichbar, wartet die Automation darauf. Manuelle Änderungen am
-    Thermostat bleiben bis zur nächsten Änderung des Sensors oder bis zum
-    nächsten Start von HA stehen, auch über einen Funkaussetzer hinweg.
+    Thermostat bleiben stehen, bis einer dieser Fälle eintritt, auch über
+    einen Funkaussetzer hinweg.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
     bleibt der Sollwert unverändert und es wird eine Warnung ins Log
     geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
@@ -106,6 +106,8 @@ actions:
 
   # Bekannte Lücken, der falsche Wert bleibt bis zur nächsten Änderung:
   # - Das Schreiben schlägt fehl. Fehler im Log.
+  # - Das Thermostat bestätigt einen Wert nie, und der Sensor wechselt zurück
+  #   auf den vorherigen. Kein Hinweis im Log.
   # - Die Template-Entitäten werden bei offenem Fenster neu geladen, und der
   #   Fenstersensor ist selbst ein Template: Er gilt kurz als zu.
   # - Alle YAML-Konfigurationen werden neu geladen: Das kann den Wrapper aus
@@ -120,12 +122,13 @@ actions:
       temperature: "{{ _target }}"
 
   # Bis das Thermostat den neuen Wert meldet, vergleicht Matter mit dem alten
-  # und würde den nächsten Befehl womöglich überspringen. Meldet es nie etwas
-  # anderes, geht es erst weiter, wenn sich der Sollwert ändert oder das
-  # Thermostat kurz weg war.
+  # und würde den nächsten Befehl womöglich überspringen. Will der Sensor
+  # inzwischen einen dritten Wert, kann das nicht passieren. Deshalb hält eine
+  # ausbleibende Meldung z. B. den Frostschutz nicht auf.
   - wait_template: >-
       {{ state_attr(_climate_entity, 'temperature') != _previous
-         or _target == _previous }}
+         or _target == _previous
+         or states(_target_sensor) | float(_target) not in [_target, _previous] }}
 
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.

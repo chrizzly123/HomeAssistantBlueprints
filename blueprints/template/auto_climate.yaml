@@ -149,21 +149,29 @@ climate:
       # verlassen, bevor es umgeschaltet wird. Sonst schreibt die
       # Heizungssteuerung, während set_hvac_mode noch läuft oder das Gerät
       # schon aus ist. auto schaltet das Thermostat real auf heat.
-      - if: "{{ hvac_mode != 'auto' }}"
-        then:
-          - action: input_boolean.turn_off
-            target:
-              entity_id: !input auto_helper
-      - action: climate.set_hvac_mode
-        target:
-          entity_id: !input thermostat
-        data:
-          hvac_mode: "{{ 'heat' if hvac_mode == 'auto' else hvac_mode }}"
+      #
+      # Bekannte Lücke: Wer den Modus erneut wechselt, während das Thermostat
+      # noch umschaltet, dessen zweiter Wechsel wird verworfen. "Already
+      # running" im Log.
       - if: "{{ hvac_mode == 'auto' }}"
         then:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: !input thermostat
+            data:
+              hvac_mode: "heat"
           - action: input_boolean.turn_on
             target:
               entity_id: !input auto_helper
+        else:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input auto_helper
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: !input thermostat
+            data:
+              hvac_mode: "{{ hvac_mode }}"
     set_temperature:
       - action: climate.set_temperature
         target:
