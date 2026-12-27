@@ -20,7 +20,7 @@ Die Blueprints arbeiten zusammen:
 
 ## Entwicklung
 
-Bezeichner im Code (Inputs, Variablen, Trigger-IDs) sind englisch, alles, was in HA angezeigt wird (Namen, Beschreibungen, Attribute wie `aktiv_bis`), ist deutsch.
+Bezeichner im Code (Inputs, Variablen, Trigger-IDs) sind englisch, alles, was in HA angezeigt wird (Namen, Beschreibungen, Attribute wie `naechster_wechsel`), ist deutsch.
 
 CI prüft jeden Push und PR mit `yamllint`. Lokal:
 

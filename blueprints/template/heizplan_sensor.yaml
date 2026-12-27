@@ -47,10 +47,9 @@ blueprint:
   description: >-
     Liest die Solltemperatur aus dem Attribut "temperature" (zusätzliche Daten)
     des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
-    Sensor "unbekannt". Das Attribut aktiv_bis ist das Ende des aktiven Blocks
-    und ändert sich dadurch an jeder Block-Grenze, auch bei gleicher
-    Temperatur und um Mitternacht. Außerhalb von Blöcken ist es der Beginn des
-    nächsten Blocks.
+    Sensor "unbekannt". Das Attribut naechster_wechsel ist die nächste
+    Block-Grenze. Es ändert sich an jeder Grenze, auch bei gleicher Temperatur
+    und um Mitternacht.
   domain: template
   input:
     name:
@@ -84,4 +83,4 @@ sensor:
       {{ state_attr(_schedule, 'temperature') | float(none)
          if is_state(_schedule, 'on') else none }}
     attributes:
-      aktiv_bis: "{{ state_attr(_schedule, 'next_event') }}"
+      naechster_wechsel: "{{ state_attr(_schedule, 'next_event') }}"

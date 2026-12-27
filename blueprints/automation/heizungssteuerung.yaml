@@ -104,14 +104,16 @@ actions:
           logger: blueprints.heizungssteuerung
       - stop: "Solltemperatur ohne Wert"
 
-  # Bekannte Lücken, der falsche Wert bleibt bis zur nächsten Änderung:
+  # Bekannte Lücken, der falsche Wert bleibt stehen, bis erneut geschrieben
+  # wird:
   # - Das Schreiben schlägt fehl. Fehler im Log.
   # - Das Thermostat bestätigt einen Wert nie, und der Sensor wechselt zurück
-  #   auf den vorherigen. Kein Hinweis im Log.
+  #   auf den vorherigen. Bleibt so, bis der Sensor wieder einen anderen Wert
+  #   will. Kein Hinweis im Log.
   # - Die Template-Entitäten werden bei offenem Fenster neu geladen, und der
   #   Fenstersensor ist selbst ein Template: Er gilt kurz als zu.
-  # - Alle YAML-Konfigurationen werden neu geladen: Das kann den Wrapper aus
-  #   "Climate mit virtuellem Auto-Modus" mitten im Schreiben abbrechen.
+  # - Die Template-Entitäten werden mitten im Schreiben neu geladen: Das kann
+  #   den Wrapper aus "Climate mit virtuellem Auto-Modus" abbrechen.
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
   #   "Already running" im Log.
@@ -122,13 +124,15 @@ actions:
       temperature: "{{ _target }}"
 
   # Bis das Thermostat den neuen Wert meldet, vergleicht Matter mit dem alten
-  # und würde den nächsten Befehl womöglich überspringen. Will der Sensor
-  # inzwischen einen dritten Wert, kann das nicht passieren. Deshalb hält eine
-  # ausbleibende Meldung z. B. den Frostschutz nicht auf.
+  # und würde den nächsten Befehl womöglich überspringen. Das betrifft
+  # nur den Rückweg auf den vorherigen Wert. Will der Sensor etwas anderes und
+  # steht der nächste Lauf schon an, muss er deshalb nicht warten.
+  # current zählt diesen Lauf mit. Über 1 heißt: Der nächste steht schon an.
   - wait_template: >-
       {{ state_attr(_climate_entity, 'temperature') != _previous
          or _target == _previous
-         or states(_target_sensor) | float(_target) not in [_target, _previous] }}
+         or (state_attr(this.entity_id, 'current') > 1
+             and states(_target_sensor) | float(_previous) != _previous) }}
 
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.

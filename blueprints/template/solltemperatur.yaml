@@ -108,6 +108,6 @@ sensor:
       # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
       # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
       # schreiben.
-      aktiv_bis: >-
+      naechster_wechsel: >-
         {{ none if is_state(_window_sensor, 'on')
-           else state_attr(_schedule_sensor, 'aktiv_bis') }}
+           else state_attr(_schedule_sensor, 'naechster_wechsel') }}
