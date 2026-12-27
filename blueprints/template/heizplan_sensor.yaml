@@ -49,7 +49,8 @@ blueprint:
     des aktiven Blocks eines Zeitplan-Helfers. Außerhalb von Blöcken ist der
     Sensor "unbekannt". Das Attribut naechster_wechsel ist die nächste
     Block-Grenze. Es ändert sich an jeder Grenze, auch bei gleicher Temperatur
-    und um Mitternacht.
+    und um Mitternacht, und wenn jemand das Ende des aktiven Blocks ändert. Mit
+    der Heizungssteuerung endet dadurch jedes Mal eine manuelle Änderung.
   domain: template
   input:
     name:
@@ -79,8 +80,6 @@ sensor:
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:calendar-clock
-    state: >-
-      {{ state_attr(_schedule, 'temperature') | float(none)
-         if is_state(_schedule, 'on') else none }}
+    state: "{{ state_attr(_schedule, 'temperature') | float(none) }}"
     attributes:
       naechster_wechsel: "{{ state_attr(_schedule, 'next_event') }}"

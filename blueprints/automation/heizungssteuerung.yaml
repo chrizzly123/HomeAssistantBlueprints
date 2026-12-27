@@ -90,7 +90,6 @@ actions:
 
   - variables:
       _target: "{{ states(_target_sensor) | float(none) }}"
-      _previous: "{{ state_attr(_climate_entity, 'temperature') }}"
 
   - if: "{{ _target is none }}"
     then:
@@ -110,6 +109,8 @@ actions:
   # - Das Thermostat bestätigt einen Wert nie, und der Sensor wechselt zurück
   #   auf den vorherigen. Bleibt so, bis der Sensor wieder einen anderen Wert
   #   will. Kein Hinweis im Log.
+  # - Der Sollwert wechselt mehrmals schneller, als das Thermostat meldet, und
+  #   es meldet jeden Zwischenwert einzeln nach. Kein Hinweis im Log.
   # - Die Template-Entitäten werden bei offenem Fenster neu geladen, und der
   #   Fenstersensor ist selbst ein Template: Er gilt kurz als zu.
   # - Die Template-Entitäten werden mitten im Schreiben neu geladen: Das kann
@@ -123,16 +124,16 @@ actions:
     data:
       temperature: "{{ _target }}"
 
-  # Bis das Thermostat den neuen Wert meldet, vergleicht Matter mit dem alten
-  # und würde den nächsten Befehl womöglich überspringen. Das betrifft
-  # nur den Rückweg auf den vorherigen Wert. Will der Sensor etwas anderes und
-  # steht der nächste Lauf schon an, muss er deshalb nicht warten.
-  # current zählt diesen Lauf mit. Über 1 heißt: Der nächste steht schon an.
+  # Matter überspringt einen Befehl, wenn das Thermostat den Wert schon meldet,
+  # auch wenn die Meldung veraltet ist. Deshalb warten, bis der eigene Wert
+  # gemeldet ist. Steht der nächste Lauf schon an, reicht es, dass sein Wert
+  # nicht der gemeldete ist. current zählt diesen Lauf mit, über 1 heißt also:
+  # Der nächste steht schon an.
   - wait_template: >-
-      {{ state_attr(_climate_entity, 'temperature') != _previous
-         or _target == _previous
+      {% set reported = state_attr(_climate_entity, 'temperature') %}
+      {{ reported == _target
          or (state_attr(this.entity_id, 'current') > 1
-             and states(_target_sensor) | float(_previous) != _previous) }}
+             and states(_target_sensor) | float(none) != reported) }}
 
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.
