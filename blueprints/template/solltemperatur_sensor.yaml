@@ -1,29 +1,54 @@
 # Ablage: config/blueprints/template/solltemperatur_sensor.yaml
 #
-# Beispiel, z. B. in einem Package:
+# Jeder Block im Zeitplan-Helfer bekommt unter "Zusätzliche Daten" die
+# Solltemperatur, z. B. "temperature: 21". Dezimalwerte mit Punkt (21.5).
+# Nachtblöcke werden um Mitternacht geteilt (22:00–24:00 und 00:00–06:00).
+#
+# Beispiel, z. B. in einem Package. Der Zeitplan kann auch im UI angelegt
+# werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan). Nach
+# Änderungen im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen
+# neu zu laden, beendet auch manuelle Änderungen am Thermostat.
+#
+# schedule:
+#   wohnzimmer_heizplan:
+#     name: Heizplan
+#     monday: &werktag
+#       - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
+#       - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
+#       - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
+#     tuesday: *werktag
+#     wednesday: *werktag
+#     thursday: *werktag
+#     friday: *werktag
+#     saturday: &wochenende
+#       - { from: "00:00:00", to: "08:00:00", data: { temperature: 18 } }
+#       - { from: "08:00:00", to: "23:00:00", data: { temperature: 21 } }
+#       - { from: "23:00:00", to: "24:00:00", data: { temperature: 18 } }
+#     sunday: *wochenende
 #
 # template:
 #   - use_blueprint:
 #       path: solltemperatur_sensor.yaml
 #       input:
 #         name: Solltemperatur
-#         schedule_sensor: sensor.wohnzimmer_heizplan
+#         schedule: schedule.wohnzimmer_heizplan
 #         window_sensor: binary_sensor.wohnzimmer_fenster
 #     unique_id: wohnzimmer_solltemperatur
 #
-# unique_id ist nötig, damit sich ein Bereich zuordnen lässt und damit ein
-# Neuladen der Template-Entitäten keinen von Hand gesetzten Wert überschreibt:
-# Ohne unique_id entfernt HA den Sensor dabei, statt ihn auf unavailable zu
-# setzen.
+# unique_id ist nötig, damit sich ein Bereich zuordnen lässt. Mehrere Räume
+# können sich einen Zeitplan teilen.
 
 blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur_sensor.yaml
   description: >-
     Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
-    der Frostschutz, sonst der Heizplan. Ist der Heizplan-Sensor unavailable,
-    ist es auch dieser Sensor, und der Frostschutz wirkt so lange nicht. Ein
-    geänderter Frostschutz wird erst bei der nächsten Änderung geschrieben.
+    der Frostschutz, sonst die Temperatur aus dem aktiven Block des Zeitplans.
+    Außerhalb von Blöcken ist der Sensor "unbekannt". Das Attribut
+    naechster_wechsel ist die nächste Block-Grenze. Es ändert sich an jeder
+    Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn jemand
+    das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet dadurch
+    jedes Mal eine manuelle Änderung.
   domain: template
   input:
     name:
@@ -39,17 +64,15 @@ blueprint:
       name: "Eingänge"
       icon: mdi:import
       input:
-        schedule_sensor:
-          name: "Heizplan-Sensor"
+        schedule:
+          name: "Zeitplan"
           description: >-
-            Sensor aus dem Blueprint "Heizplan als Sensor". Nicht einen
-            Solltemperatur-Sensor wählen: Die Auswahl zeigt beide.
+            Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen
+            Daten jedes Blocks.
           selector:
             entity:
               filter:
-                - domain: sensor
-                  integration: template
-                  device_class: temperature
+                - domain: schedule
         window_sensor:
           name: "Fenster-Sensor"
           description: >-
@@ -88,7 +111,7 @@ blueprint:
               mode: slider
 
 variables:
-  _schedule_sensor: !input schedule_sensor
+  _schedule: !input schedule
   _window_sensor: !input window_sensor
   _window_open_temp: !input window_open_temp
 
@@ -100,14 +123,13 @@ sensor:
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:thermostat
-    availability: "{{ not is_state(_schedule_sensor, 'unavailable') }}"
     state: >-
       {{ _window_open_temp if is_state(_window_sensor, 'on')
-         else states(_schedule_sensor) | float(none) }}
+         else state_attr(_schedule, 'temperature') | float(none) }}
     attributes:
       # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
       # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
       # schreiben.
       naechster_wechsel: >-
         {{ none if is_state(_window_sensor, 'on')
-           else state_attr(_schedule_sensor, 'naechster_wechsel') }}
+           else state_attr(_schedule, 'next_event') }}

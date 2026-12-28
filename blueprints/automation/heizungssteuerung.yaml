@@ -5,16 +5,15 @@ blueprint:
     Überträgt den Wert eines Solltemperatur-Sensors (Blueprint
     "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
     Geschrieben wird, wenn sich der Sensor ändert (Fenster auf oder zu,
-    Block-Grenze im Heizplan), beim Start von HA und beim Wechsel
-    von heat oder off in den Modus "auto". Ist das Thermostat gerade nicht
-    erreichbar, wartet die Automation darauf. Manuelle Änderungen am
-    Thermostat bleiben stehen, bis einer dieser Fälle eintritt, auch über
-    einen Funkaussetzer hinweg.
+    Block-Grenze im Heizplan), beim Start von HA, beim Neuladen der
+    Template-Entitäten und beim Wechsel von heat oder off in den Modus "auto".
+    Ist das Thermostat gerade nicht erreichbar, wartet die Automation darauf.
+    Manuelle Änderungen am Thermostat bleiben stehen, bis einer dieser Fälle
+    eintritt, auch über einen Funkaussetzer hinweg.
     Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
-    bleibt der Sollwert unverändert und es wird eine Warnung ins Log
-    geschrieben. Wird das Fenster in einer Lücke geschlossen, bleibt deshalb
-    der Frostschutz bis zum nächsten Block stehen; der Heizplan sollte die
-    Woche lückenlos abdecken.
+    bleibt der Sollwert unverändert. Wird das Fenster in einer Lücke
+    geschlossen, bleibt deshalb der Frostschutz bis zum nächsten Block stehen;
+    der Heizplan sollte die Woche lückenlos abdecken.
   domain: automation
   input:
     devices:
@@ -34,9 +33,7 @@ blueprint:
         target_sensor:
           name: "Solltemperatur-Sensor"
           description: >-
-            Sensor aus dem Blueprint "Solltemperatur". Nicht den Heizplan-Sensor
-            wählen: Die Auswahl zeigt beide, ohne Solltemperatur-Sensor wirkt
-            das Fenster nicht.
+            Sensor aus dem Blueprint "Solltemperatur".
           selector:
             entity:
               filter:
@@ -53,7 +50,6 @@ triggers:
     entity_id: !input target_sensor
   - trigger: homeassistant
     event: start
-    id: "start"
   # Löst beim Wiederkommen nach einem Ausfall nicht aus. Ein Funkaussetzer
   # überschreibt also keinen von Hand gesetzten Wert.
   - trigger: climate.hvac_mode_changed
@@ -62,23 +58,10 @@ triggers:
     options:
       hvac_mode: "auto"
 
-conditions:
-  # Beim Neuladen der Template-Entitäten wechselt der Sensor
-  # 21 -> unavailable -> 21. Das darf einen von Hand gesetzten Wert nicht
-  # überschreiben. Nicht als not_from/not_to am Trigger: Damit ignoriert HA
-  # reine Attributänderungen, und eine Block-Grenze mit gleicher Temperatur
-  # würde nichts auslösen.
-  - or:
-      - condition: trigger
-        id: "start"
-      - >-
-        {{ trigger.from_state is not none and trigger.to_state is not none
-           and 'unavailable' not in [trigger.from_state.state, trigger.to_state.state] }}
-
 actions:
   # Sonst ginge die Änderung bei einem Funkaussetzer, beim Neuladen oder beim
   # Start verloren. Auf unknown beim Sensor wird nicht gewartet: Dann hat der
-  # Heizplan keine Temperatur, das meldet die Warnung unten.
+  # Zeitplan gerade keine Temperatur, und der nächste Block löst selbst aus.
   - wait_template: >-
       {{ states(_climate_entity) not in ['unavailable', 'unknown']
          and not is_state(_target_sensor, 'unavailable') }}
@@ -91,17 +74,7 @@ actions:
   - variables:
       _target: "{{ states(_target_sensor) | float(none) }}"
 
-  - if: "{{ _target is none }}"
-    then:
-      - action: system_log.write
-        data:
-          message: >-
-            Heizungssteuerung [{{ _climate_entity }}]:
-            {{ _target_sensor }} hat keinen Wert
-            ({{ states(_target_sensor) }}) -> keine Änderung
-          level: warning
-          logger: blueprints.heizungssteuerung
-      - stop: "Solltemperatur ohne Wert"
+  - condition: "{{ _target is not none }}"
 
   # Bekannte Lücken, der falsche Wert bleibt stehen, bis erneut geschrieben
   # wird:
@@ -113,8 +86,6 @@ actions:
   #   es meldet jeden Zwischenwert einzeln nach. Kein Hinweis im Log.
   # - Die Template-Entitäten werden bei offenem Fenster neu geladen, und der
   #   Fenstersensor ist selbst ein Template: Er gilt kurz als zu.
-  # - Die Template-Entitäten werden mitten im Schreiben neu geladen: Das kann
-  #   den Wrapper aus "Climate mit virtuellem Auto-Modus" abbrechen.
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
   #   "Already running" im Log.
