@@ -32,7 +32,9 @@
 #       input:
 #         name: Solltemperatur
 #         schedule: schedule.wohnzimmer_heizplan
-#         window_sensor: binary_sensor.wohnzimmer_fenster
+#         window_sensor: # optional
+#           - binary_sensor.wohnzimmer_fenster_links
+#           - binary_sensor.wohnzimmer_fenster_rechts
 #     unique_id: wohnzimmer_solltemperatur
 #
 # unique_id ist nötig, damit sich ein Bereich zuordnen lässt. Mehrere Räume
@@ -42,16 +44,19 @@ blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur_sensor.yaml
   description: >-
-    Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
-    der Frostschutz, sonst die Temperatur aus dem aktiven Block des Zeitplans.
+    Entscheidet, welche Solltemperatur in einem Raum gilt: der Frostschutz,
+    solange mindestens ein Fenster offen ist, sonst die Temperatur aus dem
+    aktiven Block des Zeitplans.
     Außerhalb von Blöcken ist der Sensor "unbekannt", und das Thermostat behält
-    seinen Sollwert. Wird das Fenster in so einer Lücke geschlossen, bleibt
-    also der Frostschutz bis zum nächsten Block stehen; der Zeitplan sollte die
-    Woche lückenlos abdecken.
+    seinen Sollwert. Wird das letzte Fenster in so einer Lücke geschlossen,
+    bleibt also der Frostschutz bis zum nächsten Block stehen; der Zeitplan
+    sollte die Woche lückenlos abdecken.
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
     an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
     jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
-    dadurch jedes Mal eine manuelle Änderung.
+    dadurch jedes Mal eine manuelle Änderung. Solange ein Fenster offen ist,
+    ist das Attribut leer, und eine manuelle Änderung bleibt stehen, bis das
+    letzte Fenster zu ist.
   domain: template
   input:
     name:
@@ -77,16 +82,19 @@ blueprint:
               filter:
                 - domain: schedule
         window_sensor:
-          name: "Fenster-Sensor"
+          name: "Fenster-Sensoren (optional)"
           description: >-
-            Binärer Sensor, der "on" wird, wenn das Fenster offen ist. Ist er
-            unavailable oder unknown, gilt das Fenster als zu. Am
-            besten den Sensor direkt wählen: Ist er selbst ein Template (z. B.
-            für delay_off), gilt das Fenster beim Neuladen der
+            Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
+            Sensor gilt immer der Zeitplan. Ist ein Sensor unavailable oder
+            unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
+            besten die Sensoren direkt wählen: Ist einer selbst ein Template
+            (z. B. für delay_off), gilt sein Fenster beim Neuladen der
             Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
             ohne Frostschutz bleiben.
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class:
@@ -101,7 +109,7 @@ blueprint:
         window_open_temp:
           name: "Frostschutz bei offenem Fenster"
           description: >-
-            Gilt, solange das Fenster offen ist. Muss im Bereich des
+            Gilt, solange mindestens ein Fenster offen ist. Muss im Bereich des
             Thermostats liegen (min_temp), sonst lehnt HA den Wert mit einem
             Fehler im Log ab.
           default: 5
@@ -121,18 +129,23 @@ variables:
 # Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
 # reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
 # werden soll.
+#
+# Ob ein Fenster offen ist, steht zweimal in den Templates und nicht oben in
+# den Variablen: Dort würde es nur beim Laden ausgewertet.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:thermostat
     state: >-
-      {{ _window_open_temp if is_state(_window_sensor, 'on')
+      {{ _window_open_temp
+         if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
          else state_attr(_schedule, 'temperature') | float(none) }}
     attributes:
       # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
       # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
-      # schreiben.
+      # schreiben und eine manuelle Änderung beenden.
       naechster_wechsel: >-
-        {{ none if is_state(_window_sensor, 'on')
+        {{ none
+           if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
            else state_attr(_schedule, 'next_event') }}
