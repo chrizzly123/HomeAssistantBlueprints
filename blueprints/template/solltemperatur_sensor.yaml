@@ -58,11 +58,10 @@ blueprint:
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
     an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
     jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
-    dadurch jedes Mal eine manuelle Änderung. Solange ein Fenster offen oder
-    niemand da ist, ist das Attribut leer. Gehen und Kommen beenden also eine
-    manuelle Änderung, auch wenn die Temperatur gleich bleibt. Wer unterwegs von
-    Hand vorheizt, behält den Wert bis zur Ankunft, außer der Zeitplan verlangt
-    inzwischen weniger als die Temperatur bei Abwesenheit.
+    dadurch jedes Mal eine manuelle Änderung. Solange ein Fenster offen ist,
+    ist das Attribut leer, und eine manuelle Änderung bleibt stehen, bis das
+    letzte Fenster zu ist. Gehen und Kommen beenden sie nur, wenn sich dadurch
+    die Solltemperatur ändert.
   domain: template
   input:
     name:
@@ -173,39 +172,29 @@ variables:
 # reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
 # werden soll.
 #
-# Ob ein Fenster offen und ob jemand da ist, steht zweimal in den Templates und
-# nicht oben in den Variablen: Dort würde es nur beim Laden ausgewertet.
-#
-# Die Anwesenheit läuft über states statt expand: expand lässt fehlende
-# Entitäten weg, states meldet sie als unknown, also als anwesend. flatten macht
-# aus einer einzelnen Entity-ID eine Liste.
+# Ob ein Fenster offen ist, steht zweimal in den Templates und nicht oben in
+# den Variablen: Dort würde es nur beim Laden ausgewertet.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:thermostat
     state: >-
-      {% set open = expand(_window_sensor)
-         | selectattr('state', 'eq', 'on') | list | count > 0 %}
-      {% set presence = [_presence_sensor] | flatten | map('states') | list %}
-      {% set away = presence | count > 0
-         and presence | select('in', _present_states) | list | count == 0 %}
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
-      {% if open %}
+      {% set presence = expand(_presence_sensor) | map(attribute='state') | list %}
+      {% if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list %}
         {{ _window_open_temp }}
-      {% elif away and planned is not none %}
-        {{ [planned, _away_temp | float] | min }}
+      {% elif planned is not none and presence
+              and not presence | select('in', _present_states) | list %}
+        {{ [planned, _away_temp] | min }}
       {% else %}
         {{ planned }}
       {% endif %}
     attributes:
       # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
-      # offenem Fenster und bei Abwesenheit leer, sonst würde eine Grenze den
-      # niedrigen Wert erneut schreiben und eine manuelle Änderung beenden.
+      # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
+      # schreiben und eine manuelle Änderung beenden.
       naechster_wechsel: >-
-        {% set open = expand(_window_sensor)
-           | selectattr('state', 'eq', 'on') | list | count > 0 %}
-        {% set presence = [_presence_sensor] | flatten | map('states') | list %}
-        {% set away = presence | count > 0
-           and presence | select('in', _present_states) | list | count == 0 %}
-        {{ none if open or away else state_attr(_schedule, 'next_event') }}
+        {{ none
+           if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
+           else state_attr(_schedule, 'next_event') }}
