@@ -13,7 +13,7 @@ Blueprints für Home Assistant (Heizungssteuerung, virtueller Auto-Modus für Cl
 Die Blueprints arbeiten zusammen:
 
 - `solltemperatur_sensor` entscheidet, was im Raum gilt: der Frostschutz, solange mindestens ein Fenster offen ist, sonst die Temperatur aus dem Zeitplan-Helfer (Wochenplan im UI oder per YAML). Ist niemand da, wird sie auf die Temperatur bei Abwesenheit begrenzt.
-- `heizungssteuerung` überträgt diesen Wert ins Thermostat, wenn sich die Entscheidung ändert und das Thermostat im Modus `auto` ist. Manuelle Änderungen bleiben bis dahin stehen, höchstens bis zum nächsten HA-Start, Neuladen der Template-Entitäten oder Wechsel auf `auto`.
+- `heizungssteuerung` überträgt diesen Wert ins Thermostat, wenn sich die Entscheidung ändert oder der nächste Block beginnt, und das Thermostat im Modus `auto` ist. Manuelle Änderungen bleiben bis dahin stehen, höchstens bis zum nächsten HA-Start, Neuladen der Template-Entitäten oder Wechsel auf `auto`.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
 ## Entwicklung
