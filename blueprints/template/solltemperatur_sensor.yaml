@@ -169,7 +169,6 @@ variables:
   _presence_sensor: !input presence_sensor
   _window_open_temp: !input window_open_temp
   _away_temp: !input away_temp
-  _present_states: ["home", "on", "unavailable", "unknown"]
 
 # Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
 # reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
@@ -187,7 +186,7 @@ sensor:
       {% set window_open = expand(_window_sensor)
          | selectattr('state', 'eq', 'on') | list %}
       {% set present = expand(_presence_sensor)
-         | selectattr('state', 'in', _present_states) | list %}
+         | selectattr('state', 'in', ['home', 'on', 'unavailable', 'unknown']) | list %}
       {% if window_open %}
         {{ _window_open_temp }}
       {% elif present or not _presence_sensor or planned is none %}
