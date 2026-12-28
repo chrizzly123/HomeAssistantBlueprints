@@ -1,29 +1,4 @@
-# Ablage: config/blueprints/template/auto_climate.yaml
-#
-# Der virtuelle Modus "auto" wird in einem input_boolean gespeichert. Der
-# Helfer überlebt Neustarts und Nichtverfügbarkeit des Thermostats.
-# Der Helfer ist führend: Ist er an, zeigt die Entität "auto", unabhängig
-# vom Zustand des Thermostats.
-#
-# Nutzung (z. B. in einem Package):
-#
-# input_boolean:
-#   wohnzimmer_heizung_automodus:
-#     name: Heizung Automodus
-#
-# template:
-#   - use_blueprint:
-#       path: auto_climate.yaml
-#       input:
-#         name: Heizung
-#         thermostat: climate.wohnzimmer_heizkorperthermostat
-#         auto_helper: input_boolean.wohnzimmer_heizung_automodus
-#         humidity_sensor: sensor.wohnzimmer_luftfeuchtigkeit # optional
-#     unique_id: wohnzimmer_heizung
-#
-# Der Name bleibt kurz, den Raum liefert der Bereich, dem die Entität im UI
-# zugeordnet wird. HA bildet die Entity-ID aus Bereich und Name
-# (climate.wohnzimmer_heizung).
+# Beispiel für einen ganzen Raum: README.md
 
 blueprint:
   name: "Climate mit virtuellem Auto-Modus"
@@ -32,11 +7,11 @@ blueprint:
     Wrapper um ein Heizkörperthermostat (off/heat). Ergänzt einen virtuellen
     HVAC-Modus "auto", damit eigene Automationen nur dann zeitgesteuert die
     Temperatur setzen, wenn die Climate-Entität auf "auto" steht. Der Zustand
-    "auto" liegt in einem input_boolean, der pro Thermostat angelegt werden muss
-    und führend ist: Ist er an, steht die Entität auf "auto". Wird das
-    Thermostat extern ausgeschaltet, bleibt "auto" bestehen, sofern der Helfer
-    nicht separat zurückgesetzt wird. Optional: Luftfeuchtigkeitssensor (nur
-    Anzeige, keine Regelung).
+    "auto" liegt in einem input_boolean, der pro Thermostat angelegt werden muss.
+    Er überlebt Neustarts und Ausfälle des Thermostats. Wird das Thermostat am
+    Gerät ausgeschaltet, zeigt die Entität "off". Der Helfer bleibt an, beim
+    Einschalten steht sie also wieder auf "auto". Optional:
+    Luftfeuchtigkeitssensor (nur Anzeige, keine Regelung).
   domain: template
   input:
     name:
@@ -124,14 +99,16 @@ climate:
     max_temperature: !input max_temp
     target_temperature_step: !input temp_step
     hvac_modes: "{{ ['off', 'heat', 'auto'] }}"
-    # Der Helfer ist führend: an = auto. Sonst kommt der Modus unverändert
-    # vom Thermostat.
+    # off hat Vorrang vor dem Helfer, damit nicht "auto" angezeigt wird, während
+    # das Gerät aus ist.
     hvac_mode: >-
       {% set t = states(_thermostat) %}
-      {% if is_state(_auto_helper, 'on') %}
+      {% if t == 'off' %}
+        off
+      {% elif is_state(_auto_helper, 'on') %}
         auto
-      {% elif t in ['off', 'heat'] %}
-        {{ t }}
+      {% elif t == 'heat' %}
+        heat
       {% else %}
         {{ none }}
       {% endif %}
