@@ -35,6 +35,9 @@
 #         window_sensor: # optional
 #           - binary_sensor.wohnzimmer_fenster_links
 #           - binary_sensor.wohnzimmer_fenster_rechts
+#         presence_sensor: # optional
+#           - person.anna
+#           - person.ben
 #     unique_id: wohnzimmer_solltemperatur
 #
 # unique_id ist nötig, damit sich ein Bereich zuordnen lässt. Mehrere Räume
@@ -46,17 +49,20 @@ blueprint:
   description: >-
     Entscheidet, welche Solltemperatur in einem Raum gilt: der Frostschutz,
     solange mindestens ein Fenster offen ist, sonst die Temperatur aus dem
-    aktiven Block des Zeitplans.
+    aktiven Block des Zeitplans. Ist niemand da, wird sie auf die Temperatur bei
+    Abwesenheit begrenzt.
     Außerhalb von Blöcken ist der Sensor "unbekannt", und das Thermostat behält
-    seinen Sollwert. Wird das letzte Fenster in so einer Lücke geschlossen,
-    bleibt also der Frostschutz bis zum nächsten Block stehen; der Zeitplan
-    sollte die Woche lückenlos abdecken.
+    seinen Sollwert. Wird das letzte Fenster in so einer Lücke geschlossen oder
+    kommt jemand nach Hause, bleibt also der niedrige Wert bis zum nächsten
+    Block stehen; der Zeitplan sollte die Woche lückenlos abdecken.
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
     an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
     jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
-    dadurch jedes Mal eine manuelle Änderung. Solange ein Fenster offen ist,
-    ist das Attribut leer, und eine manuelle Änderung bleibt stehen, bis das
-    letzte Fenster zu ist.
+    dadurch jedes Mal eine manuelle Änderung. Solange ein Fenster offen oder
+    niemand da ist, ist das Attribut leer. Gehen und Kommen beenden also eine
+    manuelle Änderung, auch wenn die Temperatur gleich bleibt. Wer unterwegs von
+    Hand vorheizt, behält den Wert bis zur Ankunft, außer der Zeitplan verlangt
+    inzwischen weniger als die Temperatur bei Abwesenheit.
   domain: template
   input:
     name:
@@ -101,6 +107,26 @@ blueprint:
                     - window
                     - door
                     - opening
+        presence_sensor:
+          name: "Anwesenheits-Sensoren (optional)"
+          description: >-
+            Wer oder was zeigt, dass jemand da ist: Personen (z. B. über die
+            Home-Assistant-App), Geräte-Tracker, binäre Sensoren oder Schalter
+            (z. B. für Gäste ohne App). Als anwesend zählen "home" und "on", bei
+            Personen also nur die Zone Zuhause. Abgesenkt wird erst, wenn alle
+            abwesend melden. Ist einer unavailable oder unknown, zählt er als
+            anwesend, damit ein Ausfall niemanden frieren lässt. Ohne Sensor
+            wird nie abgesenkt.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: person
+                - domain: device_tracker
+                - domain: binary_sensor
+                  device_class: presence
+                - domain: input_boolean
 
     temperatures:
       name: "Temperaturen"
@@ -120,32 +146,66 @@ blueprint:
               step: 0.5
               unit_of_measurement: "°C"
               mode: slider
+        away_temp:
+          name: "Temperatur bei Abwesenheit"
+          description: >-
+            Obergrenze, solange niemand da ist. Verlangt der Zeitplan weniger
+            (z. B. nachts), gilt der Zeitplan. Die Vorgabe entspricht der
+            Empfehlung des Umweltbundesamts für einige Stunden Abwesenheit.
+          default: 18
+          selector:
+            number:
+              min: 5
+              max: 25
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
 
 variables:
   _schedule: !input schedule
   _window_sensor: !input window_sensor
+  _presence_sensor: !input presence_sensor
   _window_open_temp: !input window_open_temp
+  _away_temp: !input away_temp
+  _present_states: ["home", "on", "unavailable", "unknown"]
 
 # Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
 # reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
 # werden soll.
 #
-# Ob ein Fenster offen ist, steht zweimal in den Templates und nicht oben in
-# den Variablen: Dort würde es nur beim Laden ausgewertet.
+# Ob ein Fenster offen und ob jemand da ist, steht zweimal in den Templates und
+# nicht oben in den Variablen: Dort würde es nur beim Laden ausgewertet.
+#
+# Die Anwesenheit läuft über states statt expand: expand lässt fehlende
+# Entitäten weg, states meldet sie als unknown, also als anwesend. flatten macht
+# aus einer einzelnen Entity-ID eine Liste.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:thermostat
     state: >-
-      {{ _window_open_temp
-         if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
-         else state_attr(_schedule, 'temperature') | float(none) }}
+      {% set open = expand(_window_sensor)
+         | selectattr('state', 'eq', 'on') | list | count > 0 %}
+      {% set presence = [_presence_sensor] | flatten | map('states') | list %}
+      {% set away = presence | count > 0
+         and presence | select('in', _present_states) | list | count == 0 %}
+      {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
+      {% if open %}
+        {{ _window_open_temp }}
+      {% elif away and planned is not none %}
+        {{ [planned, _away_temp | float] | min }}
+      {% else %}
+        {{ planned }}
+      {% endif %}
     attributes:
       # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
-      # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
-      # schreiben und eine manuelle Änderung beenden.
+      # offenem Fenster und bei Abwesenheit leer, sonst würde eine Grenze den
+      # niedrigen Wert erneut schreiben und eine manuelle Änderung beenden.
       naechster_wechsel: >-
-        {{ none
-           if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
-           else state_attr(_schedule, 'next_event') }}
+        {% set open = expand(_window_sensor)
+           | selectattr('state', 'eq', 'on') | list | count > 0 %}
+        {% set presence = [_presence_sensor] | flatten | map('states') | list %}
+        {% set away = presence | count > 0
+           and presence | select('in', _present_states) | list | count == 0 %}
+        {{ none if open or away else state_attr(_schedule, 'next_event') }}
