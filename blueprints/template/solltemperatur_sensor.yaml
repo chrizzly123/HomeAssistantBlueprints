@@ -44,11 +44,14 @@ blueprint:
   description: >-
     Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
     der Frostschutz, sonst die Temperatur aus dem aktiven Block des Zeitplans.
-    Außerhalb von Blöcken ist der Sensor "unbekannt". Das Attribut
-    naechster_wechsel ist die nächste Block-Grenze. Es ändert sich an jeder
-    Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn jemand
-    das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet dadurch
-    jedes Mal eine manuelle Änderung.
+    Außerhalb von Blöcken ist der Sensor "unbekannt", und das Thermostat behält
+    seinen Sollwert. Wird das Fenster in so einer Lücke geschlossen, bleibt
+    also der Frostschutz bis zum nächsten Block stehen; der Zeitplan sollte die
+    Woche lückenlos abdecken.
+    Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
+    an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
+    jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
+    dadurch jedes Mal eine manuelle Änderung.
   domain: template
   input:
     name:

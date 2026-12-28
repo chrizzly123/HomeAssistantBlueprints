@@ -4,16 +4,12 @@ blueprint:
   description: >-
     Überträgt den Wert eines Solltemperatur-Sensors (Blueprint
     "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
-    Geschrieben wird, wenn sich der Sensor ändert (Fenster auf oder zu,
-    Block-Grenze im Heizplan), beim Start von HA, beim Neuladen der
-    Template-Entitäten und beim Wechsel von heat oder off in den Modus "auto".
-    Ist das Thermostat gerade nicht erreichbar, wartet die Automation darauf.
-    Manuelle Änderungen am Thermostat bleiben stehen, bis einer dieser Fälle
-    eintritt, auch über einen Funkaussetzer hinweg.
-    Hat der Sensor keinen Wert (Lücke im Heizplan bei geschlossenem Fenster),
-    bleibt der Sollwert unverändert. Wird das Fenster in einer Lücke
-    geschlossen, bleibt deshalb der Frostschutz bis zum nächsten Block stehen;
-    der Heizplan sollte die Woche lückenlos abdecken.
+    Geschrieben wird, wenn sich der Sensor ändert, beim Start von HA, beim
+    Neuladen der Template-Entitäten und beim Wechsel von heat oder off in den
+    Modus "auto". Ist das Thermostat gerade nicht erreichbar, wartet die
+    Automation darauf. Manuelle Änderungen am Thermostat bleiben stehen, bis
+    einer dieser Fälle eintritt, auch über einen Funkaussetzer hinweg. Hat der
+    Sensor keinen Wert, bleibt der Sollwert unverändert.
   domain: automation
   input:
     devices:
@@ -60,8 +56,8 @@ triggers:
 
 actions:
   # Sonst ginge die Änderung bei einem Funkaussetzer, beim Neuladen oder beim
-  # Start verloren. Auf unknown beim Sensor wird nicht gewartet: Dann hat der
-  # Zeitplan gerade keine Temperatur, und der nächste Block löst selbst aus.
+  # Start verloren. Auf unknown beim Sensor wird nicht gewartet: Dann gibt
+  # es gerade keinen Sollwert, und der nächste löst selbst aus.
   - wait_template: >-
       {{ states(_climate_entity) not in ['unavailable', 'unknown']
          and not is_state(_target_sensor, 'unavailable') }}
@@ -89,6 +85,8 @@ actions:
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
   #   "Already running" im Log.
+  # Außerdem wird eine manuelle Änderung einmal überschrieben, wenn ein Lauf noch
+  # auf seine Bestätigung wartet und der nächste schon ansteht.
   - action: climate.set_temperature
     target:
       entity_id: !input climate_entity
