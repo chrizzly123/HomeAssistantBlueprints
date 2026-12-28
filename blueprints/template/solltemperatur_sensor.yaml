@@ -54,7 +54,9 @@ blueprint:
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
     an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
     jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
-    dadurch jedes Mal eine manuelle Änderung.
+    dadurch jedes Mal eine manuelle Änderung. Solange ein Fenster offen ist,
+    ist das Attribut leer, und eine manuelle Änderung bleibt stehen, bis das
+    letzte Fenster zu ist.
   domain: template
   input:
     name:
@@ -142,7 +144,7 @@ sensor:
     attributes:
       # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
       # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
-      # schreiben.
+      # schreiben und eine manuelle Änderung beenden.
       naechster_wechsel: >-
         {{ none
            if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
