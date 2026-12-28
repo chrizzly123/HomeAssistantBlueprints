@@ -117,9 +117,9 @@ blueprint:
             Home-Assistant-App), binäre Sensoren oder Schalter (z. B. für Gäste
             ohne App oder zum Vorheizen). Als anwesend zählen "home" und "on",
             bei Personen also nur die Zone Zuhause. Abgesenkt wird erst, wenn
-            alle abwesend melden, also auch alle Schalter aus sind. Ist einer
-            unavailable oder unknown, zählt er als anwesend, damit ein Ausfall
-            niemanden frieren lässt. Ohne Sensor wird nie abgesenkt.
+            alle abwesend melden. Ist einer unavailable oder unknown, zählt er
+            als anwesend, damit ein Ausfall niemanden frieren lässt. Ohne Sensor
+            wird nie abgesenkt.
           default: []
           selector:
             entity:
@@ -175,7 +175,8 @@ variables:
 # werden soll.
 #
 # Ob ein Fenster offen ist, steht zweimal in den Templates und nicht oben in
-# den Variablen: Dort würde es nur beim Laden ausgewertet.
+# den Variablen: Dort würde es nur beim Laden ausgewertet. flatten, weil statt
+# einer Liste auch eine einzelne Entity-ID erlaubt ist.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
@@ -183,10 +184,10 @@ sensor:
     icon: mdi:thermostat
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
-      {% set window_open = expand(_window_sensor)
-         | selectattr('state', 'eq', 'on') | list %}
-      {% set present = expand(_presence_sensor)
-         | selectattr('state', 'in', ['home', 'on', 'unavailable', 'unknown']) | list %}
+      {% set window_open = [_window_sensor] | flatten | map('states')
+         | select('eq', 'on') | list %}
+      {% set present = [_presence_sensor] | flatten | map('states')
+         | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
       {% if window_open %}
         {{ _window_open_temp }}
       {% elif present or not _presence_sensor or planned is none %}
@@ -200,5 +201,5 @@ sensor:
       # schreiben und eine manuelle Änderung beenden.
       naechster_wechsel: >-
         {{ none
-           if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
+           if [_window_sensor] | flatten | map('states') | select('eq', 'on') | list
            else state_attr(_schedule, 'next_event') }}
