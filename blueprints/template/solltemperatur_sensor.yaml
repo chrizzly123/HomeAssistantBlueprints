@@ -32,10 +32,10 @@
 #       input:
 #         name: Solltemperatur
 #         schedule: schedule.wohnzimmer_heizplan
-#         window_sensor: # optional
+#         window_sensor: # optional, sonst Schlüssel weglassen
 #           - binary_sensor.wohnzimmer_fenster_links
 #           - binary_sensor.wohnzimmer_fenster_rechts
-#         presence_sensor: # optional
+#         presence_sensor: # optional, sonst Schlüssel weglassen
 #           - person.anna
 #           - person.ben
 #     unique_id: wohnzimmer_solltemperatur
@@ -62,10 +62,8 @@ blueprint:
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
     an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
     jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
-    dadurch jedes Mal eine manuelle Änderung. Solange ein Fenster offen ist,
-    ist das Attribut leer, und eine manuelle Änderung bleibt stehen, bis das
-    letzte Fenster zu ist. Gehen und Kommen beenden sie nur, wenn sich dadurch
-    die Solltemperatur ändert.
+    dadurch jedes Mal eine manuelle Änderung. Fenster und Anwesenheit beenden
+    sie nur, wenn sich dadurch die Solltemperatur ändert.
   domain: template
   input:
     name:
@@ -114,12 +112,12 @@ blueprint:
           name: "Anwesenheits-Sensoren (optional)"
           description: >-
             Wer oder was zeigt, dass jemand da ist: Personen (z. B. über die
-            Home-Assistant-App), binäre Sensoren oder Schalter (z. B. für Gäste
-            ohne App oder zum Vorheizen). Als anwesend zählen "home" und "on",
-            bei Personen also nur die Zone Zuhause. Abgesenkt wird erst, wenn
-            alle abwesend melden. Ist einer unavailable oder unknown, zählt er
-            als anwesend, damit ein Ausfall niemanden frieren lässt. Ohne Sensor
-            wird nie abgesenkt.
+            Home-Assistant-App), binäre Sensoren oder Schalter-Helfer
+            (input_boolean, z. B. für Gäste ohne App oder zum Vorheizen). Als
+            anwesend zählen "home" und "on", bei Personen also nur die Zone
+            Zuhause. Abgesenkt wird erst, wenn alle abwesend melden. Ist einer
+            unavailable oder unknown, zählt er als anwesend, damit ein Ausfall
+            niemanden frieren lässt. Ohne Sensor wird nie abgesenkt.
           default: []
           selector:
             entity:
@@ -174,9 +172,7 @@ variables:
 # reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
 # werden soll.
 #
-# Ob ein Fenster offen ist, steht zweimal in den Templates und nicht oben in
-# den Variablen: Dort würde es nur beim Laden ausgewertet. flatten, weil statt
-# einer Liste auch eine einzelne Entity-ID erlaubt ist.
+# flatten, weil statt einer Liste auch eine einzelne Entity-ID erlaubt ist.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
@@ -190,16 +186,11 @@ sensor:
          | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
       {% if window_open %}
         {{ _window_open_temp }}
-      {% elif present or not _presence_sensor or planned is none %}
-        {{ planned }}
-      {% else %}
+      {% elif planned is not none and _presence_sensor and not present %}
         {{ [planned, _away_temp] | min }}
+      {% else %}
+        {{ planned }}
       {% endif %}
     attributes:
-      # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
-      # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
-      # schreiben und eine manuelle Änderung beenden.
-      naechster_wechsel: >-
-        {{ none
-           if [_window_sensor] | flatten | map('states') | select('eq', 'on') | list
-           else state_attr(_schedule, 'next_event') }}
+      # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur.
+      naechster_wechsel: "{{ state_attr(_schedule, 'next_event') }}"
