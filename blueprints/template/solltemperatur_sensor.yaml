@@ -97,7 +97,9 @@ blueprint:
             besten die Sensoren direkt wählen: Ist einer selbst ein Template
             (z. B. für delay_off), gilt sein Fenster beim Neuladen der
             Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
-            ohne Frostschutz bleiben.
+            ohne Frostschutz bleiben. Hängt ein Sensor auf "on", lässt sich der
+            Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
+            wird.
           default: []
           selector:
             entity:
@@ -180,8 +182,7 @@ sensor:
     icon: mdi:thermostat
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
-      {% set window_open = [_window_sensor] | flatten | map('states')
-         | select('eq', 'on') | list %}
+      {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
       {% set present = [_presence_sensor] | flatten | map('states')
          | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
       {% if window_open %}
