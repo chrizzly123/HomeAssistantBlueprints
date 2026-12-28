@@ -1,0 +1,138 @@
+# Ablage: config/blueprints/template/solltemperatur_sensor.yaml
+#
+# Jeder Block im Zeitplan-Helfer bekommt unter "Zusätzliche Daten" die
+# Solltemperatur, z. B. "temperature: 21". Dezimalwerte mit Punkt (21.5).
+# Nachtblöcke werden um Mitternacht geteilt (22:00–24:00 und 00:00–06:00).
+#
+# Beispiel, z. B. in einem Package. Der Zeitplan kann auch im UI angelegt
+# werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan). Nach
+# Änderungen im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen
+# neu zu laden, beendet auch manuelle Änderungen am Thermostat.
+#
+# schedule:
+#   wohnzimmer_heizplan:
+#     name: Heizplan
+#     monday: &werktag
+#       - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
+#       - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
+#       - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
+#     tuesday: *werktag
+#     wednesday: *werktag
+#     thursday: *werktag
+#     friday: *werktag
+#     saturday: &wochenende
+#       - { from: "00:00:00", to: "08:00:00", data: { temperature: 18 } }
+#       - { from: "08:00:00", to: "23:00:00", data: { temperature: 21 } }
+#       - { from: "23:00:00", to: "24:00:00", data: { temperature: 18 } }
+#     sunday: *wochenende
+#
+# template:
+#   - use_blueprint:
+#       path: solltemperatur_sensor.yaml
+#       input:
+#         name: Solltemperatur
+#         schedule: schedule.wohnzimmer_heizplan
+#         window_sensor: binary_sensor.wohnzimmer_fenster
+#     unique_id: wohnzimmer_solltemperatur
+#
+# unique_id ist nötig, damit sich ein Bereich zuordnen lässt. Mehrere Räume
+# können sich einen Zeitplan teilen.
+
+blueprint:
+  name: "Solltemperatur"
+  source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur_sensor.yaml
+  description: >-
+    Entscheidet, welche Solltemperatur in einem Raum gilt: bei offenem Fenster
+    der Frostschutz, sonst die Temperatur aus dem aktiven Block des Zeitplans.
+    Außerhalb von Blöcken ist der Sensor "unbekannt", und das Thermostat behält
+    seinen Sollwert. Wird das Fenster in so einer Lücke geschlossen, bleibt
+    also der Frostschutz bis zum nächsten Block stehen; der Zeitplan sollte die
+    Woche lückenlos abdecken.
+    Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
+    an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
+    jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
+    dadurch jedes Mal eine manuelle Änderung.
+  domain: template
+  input:
+    name:
+      name: "Name des Sensors"
+      description: >-
+        Anzeigename ohne Raum (z. B. Solltemperatur). Den Raum liefert der
+        Bereich; HA bildet die Entity-ID aus Bereich und Name.
+      default: "Solltemperatur"
+      selector:
+        text:
+
+    sources:
+      name: "Eingänge"
+      icon: mdi:import
+      input:
+        schedule:
+          name: "Zeitplan"
+          description: >-
+            Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen
+            Daten jedes Blocks.
+          selector:
+            entity:
+              filter:
+                - domain: schedule
+        window_sensor:
+          name: "Fenster-Sensor"
+          description: >-
+            Binärer Sensor, der "on" wird, wenn das Fenster offen ist. Ist er
+            unavailable oder unknown, gilt das Fenster als zu. Am
+            besten den Sensor direkt wählen: Ist er selbst ein Template (z. B.
+            für delay_off), gilt das Fenster beim Neuladen der
+            Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
+            ohne Frostschutz bleiben.
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class:
+                    - window
+                    - door
+                    - opening
+
+    temperatures:
+      name: "Temperaturen"
+      icon: mdi:snowflake-thermometer
+      input:
+        window_open_temp:
+          name: "Frostschutz bei offenem Fenster"
+          description: >-
+            Gilt, solange das Fenster offen ist. Muss im Bereich des
+            Thermostats liegen (min_temp), sonst lehnt HA den Wert mit einem
+            Fehler im Log ab.
+          default: 5
+          selector:
+            number:
+              min: 5
+              max: 15
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+
+variables:
+  _schedule: !input schedule
+  _window_sensor: !input window_sensor
+  _window_open_temp: !input window_open_temp
+
+# Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
+# reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
+# werden soll.
+sensor:
+  - name: !input name
+    unit_of_measurement: "°C"
+    device_class: temperature
+    icon: mdi:thermostat
+    state: >-
+      {{ _window_open_temp if is_state(_window_sensor, 'on')
+         else state_attr(_schedule, 'temperature') | float(none) }}
+    attributes:
+      # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
+      # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
+      # schreiben.
+      naechster_wechsel: >-
+        {{ none if is_state(_window_sensor, 'on')
+           else state_attr(_schedule, 'next_event') }}
