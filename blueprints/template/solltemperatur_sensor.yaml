@@ -32,7 +32,7 @@
 #       input:
 #         name: Solltemperatur
 #         schedule: schedule.wohnzimmer_heizplan
-#         window_sensor:
+#         window_sensor: # optional
 #           - binary_sensor.wohnzimmer_fenster_links
 #           - binary_sensor.wohnzimmer_fenster_rechts
 #     unique_id: wohnzimmer_solltemperatur
@@ -80,7 +80,7 @@ blueprint:
               filter:
                 - domain: schedule
         window_sensor:
-          name: "Fenster-Sensoren"
+          name: "Fenster-Sensoren (optional)"
           description: >-
             Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
             Sensor gilt immer der Zeitplan. Ist ein Sensor unavailable oder
@@ -122,8 +122,6 @@ blueprint:
 variables:
   _schedule: !input schedule
   _window_sensor: !input window_sensor
-  # Per YAML ist auch eine einzelne Entity-ID ohne Liste möglich.
-  _window_sensors: "{{ [_window_sensor] | flatten }}"
   _window_open_temp: !input window_open_temp
 
 # Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
@@ -138,12 +136,14 @@ sensor:
     device_class: temperature
     icon: mdi:thermostat
     state: >-
-      {{ _window_open_temp if _window_sensors | select('is_state', 'on') | list
+      {{ _window_open_temp
+         if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
          else state_attr(_schedule, 'temperature') | float(none) }}
     attributes:
       # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur. Bei
       # offenem Fenster leer, sonst würde eine Grenze den Frostschutz erneut
       # schreiben.
       naechster_wechsel: >-
-        {{ none if _window_sensors | select('is_state', 'on') | list
+        {{ none
+           if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list
            else state_attr(_schedule, 'next_event') }}

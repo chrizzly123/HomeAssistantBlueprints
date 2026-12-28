@@ -80,8 +80,6 @@ actions:
   #   will. Kein Hinweis im Log.
   # - Der Sollwert wechselt mehrmals schneller, als das Thermostat meldet, und
   #   es meldet jeden Zwischenwert einzeln nach. Kein Hinweis im Log.
-  # - Die Template-Entitäten werden bei offenem Fenster neu geladen, und dessen
-  #   Fenstersensor ist selbst ein Template: Das Fenster gilt kurz als zu.
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
   #   "Already running" im Log.
