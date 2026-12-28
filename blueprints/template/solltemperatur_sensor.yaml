@@ -115,11 +115,11 @@ blueprint:
           description: >-
             Wer oder was zeigt, dass jemand da ist: Personen (z. B. über die
             Home-Assistant-App), binäre Sensoren oder Schalter (z. B. für Gäste
-            ohne App). Als anwesend zählen "home" und "on", bei Personen also
-            nur die Zone Zuhause. Abgesenkt wird erst, wenn alle abwesend
-            melden. Ist einer unavailable oder unknown oder gibt es ihn nicht,
-            zählt er als anwesend, damit ein Ausfall niemanden frieren lässt.
-            Ohne Sensor wird nie abgesenkt.
+            ohne App oder zum Vorheizen). Als anwesend zählen "home" und "on",
+            bei Personen also nur die Zone Zuhause. Abgesenkt wird erst, wenn
+            alle abwesend melden, also auch alle Schalter aus sind. Ist einer
+            unavailable oder unknown, zählt er als anwesend, damit ein Ausfall
+            niemanden frieren lässt. Ohne Sensor wird nie abgesenkt.
           default: []
           selector:
             entity:
@@ -151,7 +151,7 @@ blueprint:
         away_temp:
           name: "Temperatur bei Abwesenheit"
           description: >-
-            Obergrenze, solange niemand da ist. Verlangt der Zeitplan weniger
+            Begrenzt den Zeitplan, solange niemand da ist. Verlangt er weniger
             (z. B. nachts), gilt der Zeitplan. Die Vorgabe entspricht der
             Empfehlung des Umweltbundesamts für einige Stunden Abwesenheit.
           default: 18
@@ -177,11 +177,6 @@ variables:
 #
 # Ob ein Fenster offen ist, steht zweimal in den Templates und nicht oben in
 # den Variablen: Dort würde es nur beim Laden ausgewertet.
-#
-# Die Anwesenheit läuft über states statt expand: expand lässt fehlende
-# Entitäten weg, und die Person würde als abwesend zählen. states meldet sie als
-# unknown, also als anwesend. flatten macht aus einer einzelnen Entity-ID eine
-# Liste.
 sensor:
   - name: !input name
     unit_of_measurement: "°C"
@@ -189,11 +184,13 @@ sensor:
     icon: mdi:thermostat
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
-      {% if expand(_window_sensor) | selectattr('state', 'eq', 'on') | list %}
+      {% set window_open = expand(_window_sensor)
+         | selectattr('state', 'eq', 'on') | list %}
+      {% set present = expand(_presence_sensor)
+         | selectattr('state', 'in', _present_states) | list %}
+      {% if window_open %}
         {{ _window_open_temp }}
-      {% elif planned is none or not _presence_sensor
-              or [_presence_sensor] | flatten | map('states')
-                 | select('in', _present_states) | list %}
+      {% elif present or not _presence_sensor or planned is none %}
         {{ planned }}
       {% else %}
         {{ [planned, _away_temp] | min }}
