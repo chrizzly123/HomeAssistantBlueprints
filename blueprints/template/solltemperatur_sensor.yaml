@@ -15,10 +15,8 @@ blueprint:
 
 
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
-    an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
-    jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
-    dadurch jedes Mal eine manuelle Änderung. Fenster und Anwesenheit beenden
-    sie nur, wenn sich dadurch die Solltemperatur ändert.
+    an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, damit die
+    Heizungssteuerung dort neu schreibt.
   domain: template
   input:
     schedule:
@@ -113,7 +111,6 @@ variables:
 # werden soll.
 #
 # flatten, weil statt einer Liste auch eine einzelne Entity-ID erlaubt ist.
-# select, damit ein leerer Schlüssel wie ein weggelassener zählt.
 # Die Zwischenwerte stehen im Template statt unter variables, weil HA Änderungen
 # von Entitäten nur im Template selbst verfolgt.
 sensor:
@@ -123,8 +120,8 @@ sensor:
     icon: mdi:thermostat
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
-      {% set window_open = 'on' in [_window_sensor] | flatten | select | map('states') %}
-      {% set presence = [_presence_sensor] | flatten | select | map('states') | list %}
+      {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
+      {% set presence = [_presence_sensor] | flatten | map('states') | list %}
       {% set present = presence
          | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
       {% set away = presence and not present %}

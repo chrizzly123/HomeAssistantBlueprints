@@ -18,7 +18,7 @@ Der Import legt die Dateien im Unterordner `chrizzly123/` ab. Für die Template-
 Die Blueprints arbeiten zusammen:
 
 - `solltemperatur_sensor` entscheidet, was im Raum gilt: der Frostschutz, solange mindestens ein Fenster offen ist, sonst die Temperatur aus dem Zeitplan-Helfer (Wochenplan im UI oder per YAML). Ist niemand da, wird sie auf die Temperatur bei Abwesenheit begrenzt.
-- `heizungssteuerung` überträgt diesen Wert ins Thermostat, wenn sich die Entscheidung ändert oder der nächste Block beginnt, und das Thermostat im Modus `auto` ist. Manuelle Änderungen bleiben bis dahin stehen, höchstens bis zum nächsten HA-Start, Neuladen der Template-Entitäten oder Wechsel auf `auto`.
+- `heizungssteuerung` überträgt diesen Wert ins Thermostat, solange es im Modus `auto` ist. Wann genau geschrieben wird und wie lange manuelle Änderungen gelten, steht in der Beschreibung des Blueprints.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
 ## Template-Blueprints einbinden
@@ -42,9 +42,13 @@ template:
     unique_id: wohnzimmer_solltemperatur
 ```
 
+Danach im UI eine Automation aus dem Blueprint "Heizungssteuerung" anlegen, und zwar mit der Climate-Entität aus `auto_climate`, nicht mit dem echten Thermostat. Das kennt kein `auto`, die Automation würde deshalb nie schreiben, auch ohne Hinweis im Log.
+
 ## Hinweise
 
 - **Namen und Bereich:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur". Einen anderen Namen setzt `name:` direkt neben `use_blueprint`. Die Namen enthalten den Raum nicht, den liefert der Bereich. HA bildet die Entity-ID aus Bereich und Name. Beide Template-Entitäten deshalb im UI dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. Dafür brauchen sie die `unique_id`.
+- **Optionale Inputs:** Schlüssel ohne Wert ganz weglassen, nicht leer lassen. Ein leerer `window_sensor` oder `presence_sensor` macht den Solltemperatur-Sensor `unavailable`, und der Raum wird nicht geregelt.
+- **Aus und wieder an:** Am Gerät eingeschaltet, gilt der Modus von vorher. Über HA (`climate.toggle`, `climate.turn_on`) landet das Thermostat immer auf `heat`, also ohne Zeitplan, bis jemand `auto` wählt. Das gibt HA so vor.
 - **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
 - **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat.
 

@@ -4,12 +4,16 @@ blueprint:
   description: >-
     Überträgt den Wert eines Solltemperatur-Sensors (Blueprint
     "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
-    Geschrieben wird, wenn sich der Sensor ändert, beim Start von HA, beim
-    Neuladen der Template-Entitäten und beim Wechsel von heat oder off in den
-    Modus "auto". Ist das Thermostat gerade nicht erreichbar, wartet die
-    Automation darauf. Manuelle Änderungen am Thermostat bleiben stehen, bis
-    einer dieser Fälle eintritt, auch über einen Funkaussetzer hinweg. Hat der
-    Sensor keinen Wert, bleibt der Sollwert unverändert.
+    Geschrieben wird, wenn sich der Sensor ändert (auch an jeder Block-Grenze
+    des Zeitplans), beim Start von HA, beim Neuladen der Template-Entitäten und
+    beim Wechsel von heat oder off in den Modus "auto". Ist das Thermostat gerade
+    nicht erreichbar, wartet die Automation darauf.
+
+
+    Manuelle Änderungen am Thermostat bleiben stehen, bis einer dieser Fälle
+    eintritt, auch über einen Funkaussetzer hinweg. Fenster und Anwesenheit
+    beenden sie nur, wenn sich dadurch die Solltemperatur ändert. Hat der Sensor
+    keinen Wert, bleibt der Sollwert unverändert.
   domain: automation
   input:
     climate_entity:
