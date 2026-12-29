@@ -33,25 +33,39 @@ input_boolean:
 schedule:
   wohnzimmer_heizplan:
     name: Heizplan
-    monday: &werktag
+    monday:
       - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
       - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
       - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
-    tuesday: *werktag
-    wednesday: *werktag
-    thursday: *werktag
-    friday: *werktag
-    saturday: &wochenende
+    tuesday:
+      - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
+      - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
+      - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
+    wednesday:
+      - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
+      - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
+      - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
+    thursday:
+      - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
+      - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
+      - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
+    friday:
+      - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
+      - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
+      - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
+    saturday:
       - { from: "00:00:00", to: "08:00:00", data: { temperature: 18 } }
       - { from: "08:00:00", to: "23:00:00", data: { temperature: 21 } }
       - { from: "23:00:00", to: "24:00:00", data: { temperature: 18 } }
-    sunday: *wochenende
+    sunday:
+      - { from: "00:00:00", to: "08:00:00", data: { temperature: 18 } }
+      - { from: "08:00:00", to: "23:00:00", data: { temperature: 21 } }
+      - { from: "23:00:00", to: "24:00:00", data: { temperature: 18 } }
 
 template:
   - use_blueprint:
       path: chrizzly123/auto_climate.yaml
       input:
-        name: Heizung
         thermostat: climate.wohnzimmer_heizkorperthermostat
         auto_helper: input_boolean.wohnzimmer_heizung_automodus
         humidity_sensor: sensor.wohnzimmer_luftfeuchtigkeit # optional
@@ -59,7 +73,6 @@ template:
   - use_blueprint:
       path: chrizzly123/solltemperatur_sensor.yaml
       input:
-        name: Solltemperatur
         schedule: schedule.wohnzimmer_heizplan
         window_sensor: # optional, sonst Schlüssel weglassen
           - binary_sensor.wohnzimmer_fenster_links
@@ -79,7 +92,7 @@ automation:
         target_sensor: sensor.wohnzimmer_solltemperatur
 ```
 
-- **Namen und Bereich:** Die Namen enthalten den Raum nicht, den liefert der Bereich. HA bildet die Entity-ID aus Bereich und Name. Beide Template-Entitäten deshalb im UI dem Bereich zuordnen und ihre Entity-IDs neu erzeugen; die `unique_id` macht das möglich.
+- **Namen und Bereich:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur". Einen anderen Namen setzt `name:` direkt neben `use_blueprint`. Die Namen enthalten den Raum nicht, den liefert der Bereich. HA bildet die Entity-ID aus Bereich und Name. Beide Template-Entitäten deshalb im UI dem Bereich zuordnen und ihre Entity-IDs neu erzeugen; die `unique_id` macht das möglich.
 - **Zeitplan:** Er kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
 - **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat.
 

@@ -21,15 +21,6 @@ blueprint:
     sie nur, wenn sich dadurch die Solltemperatur ändert.
   domain: template
   input:
-    name:
-      name: "Name des Sensors"
-      description: >-
-        Anzeigename ohne Raum (z. B. Solltemperatur). Den Raum liefert der
-        Bereich; HA bildet die Entity-ID aus Bereich und Name.
-      default: "Solltemperatur"
-      selector:
-        text:
-
     sources:
       name: "Eingänge"
       icon: mdi:import
@@ -134,7 +125,7 @@ variables:
 # Die Zwischenwerte stehen im Template statt unter variables, weil HA Änderungen
 # von Entitäten nur im Template selbst verfolgt.
 sensor:
-  - name: !input name
+  - name: "Solltemperatur"
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:thermostat
@@ -142,8 +133,8 @@ sensor:
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
       {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
       {% set presence = [_presence_sensor] | flatten | map('states') | list %}
-      {% set away = presence and not presence
-         | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
+      {% set away = presence and not (presence
+         | select('in', ['home', 'on', 'unavailable', 'unknown']) | list) %}
       {% if window_open %}
         {{ _window_open_temp }}
       {% elif away and planned is not none %}

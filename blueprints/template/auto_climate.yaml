@@ -13,14 +13,6 @@ blueprint:
     Luftfeuchtigkeitssensor (nur Anzeige, keine Regelung).
   domain: template
   input:
-    name:
-      name: "Name der Climate-Entität"
-      description: >-
-        Anzeigename ohne Raum (z. B. Heizung). Den Raum liefert der Bereich; HA
-        bildet die Entity-ID aus Bereich und Name.
-      default: "Heizung"
-      selector:
-        text:
     thermostat:
       name: "Heizkörperthermostat"
       description: "Das echte Thermostat (climate) mit den Modi off und heat."
@@ -89,7 +81,7 @@ variables:
 # Zustandsbasierte Entität (keine Trigger): sie rechnet sich neu, sobald sich
 # Thermostat, Helfer oder Feuchtesensor ändern.
 climate:
-  - name: !input name
+  - name: "Heizung"
     availability: >-
       {{ states(_thermostat) not in ['unavailable', 'unknown'] and
          states(_auto_helper) not in ['unavailable', 'unknown'] }}
@@ -98,8 +90,8 @@ climate:
     max_temperature: !input max_temp
     target_temperature_step: !input temp_step
     hvac_modes: "{{ ['off', 'heat', 'auto'] }}"
-    # auto nur, solange das Gerät heizt. Sonst stünde dort "auto", während es
-    # aus ist.
+    # auto nur, solange das Gerät auf heat steht. Sonst stünde dort "auto",
+    # während es aus ist.
     hvac_mode: >-
       {{ 'auto' if is_state(_thermostat, 'heat') and is_state(_auto_helper, 'on')
          else states(_thermostat) }}
