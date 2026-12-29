@@ -11,9 +11,9 @@ blueprint:
 
 
     Manuelle Änderungen am Thermostat bleiben stehen, bis einer dieser Fälle
-    eintritt, auch über einen Funkaussetzer hinweg. Fenster und Anwesenheit
-    beenden sie nur, wenn sich dadurch die Solltemperatur ändert. Hat der Sensor
-    keinen Wert, bleibt der Sollwert unverändert.
+    eintritt, auch über einen Funkaussetzer hinweg. Fenster, Vorrang-Sensoren und
+    Anwesenheit beenden sie nur, wenn sich dadurch die Solltemperatur ändert. Hat
+    der Sensor keinen Wert, bleibt der Sollwert unverändert.
   domain: automation
   input:
     climate_entity:

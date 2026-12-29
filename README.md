@@ -17,13 +17,13 @@ Der Import legt die Dateien im Unterordner `chrizzly123/` ab. Für die Template-
 
 Die Blueprints arbeiten zusammen:
 
-- `solltemperatur_sensor` entscheidet anhand von Zeitplan, Fenstern und Anwesenheit, welche Temperatur im Raum gilt.
+- `solltemperatur_sensor` entscheidet anhand von Zeitplan, Fenstern, Vorrang-Sensoren und Anwesenheit, welche Temperatur im Raum gilt.
 - `heizungssteuerung` überträgt diesen Wert ins Thermostat, solange es im Modus `auto` ist. Wann genau geschrieben wird und wie lange manuelle Änderungen gelten, steht in der Beschreibung des Blueprints.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
 ## Template-Blueprints einbinden
 
-Template-Blueprints werden im YAML eingebunden, nicht im UI. Zeitplan und `input_boolean` (Helfer für den Modus `auto`) müssen schon angelegt sein. Fenster- und Anwesenheitssensoren sind optional:
+Template-Blueprints werden im YAML eingebunden, nicht im UI. Zeitplan und `input_boolean` (Helfer für den Modus `auto`) müssen schon angelegt sein. Fenster-, Anwesenheits- und Vorrang-Sensoren sind optional:
 
 ```yaml
 template:
@@ -52,7 +52,8 @@ Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird
 ## Hinweise
 
 - **Namen:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur", ohne Raum, den liefert der Bereich. Einen anderen Namen setzt `name:` direkt neben `use_blueprint`.
-- **Optionale Inputs:** Schlüssel ohne Wert ganz weglassen, nicht leer lassen. Ein leerer `window_sensor` oder `presence_sensor` macht den Solltemperatur-Sensor `unavailable`, und der Raum wird nicht geregelt.
+- **Optionale Inputs:** Schlüssel ohne Wert ganz weglassen, nicht leer lassen. Ein leerer `window_sensor`, `presence_sensor` oder `override_sensor` macht den Solltemperatur-Sensor `unavailable`, und der Raum wird nicht geregelt.
+- **Vorrang-Sensoren:** Damit lässt sich der Zeitplan vorübergehend übersteuern, z. B. mit einem Template-Sensor für den Urlaub: `{{ 15 if is_state('calendar.urlaub', 'on') else none }}`. Mit `none` gilt der nächste Sensor in der Liste `override_sensor`, am Ende der Zeitplan. Ein offenes Fenster geht immer vor.
 - **Aus und wieder an:** Am Gerät eingeschaltet, gilt der Modus von vorher. Über HA (`climate.toggle`, `climate.turn_on`) landet das Thermostat immer auf `heat`, also ohne Zeitplan und ohne Frostschutz bei offenem Fenster, bis jemand `auto` wählt. Das gibt HA so vor.
 - **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
 - **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat.
