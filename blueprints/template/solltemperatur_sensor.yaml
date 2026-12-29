@@ -52,6 +52,23 @@ blueprint:
                 - window
                 - door
                 - opening
+    override_sensor:
+      name: "Vorrang-Sensoren (optional)"
+      description: >-
+        Temperatursensoren, die statt des Zeitplans gelten, solange sie einen
+        Wert liefern, z. B. Template-Sensoren für Boost oder Urlaub. Die
+        Reihenfolge zählt: Der oberste mit einem Wert gilt, egal ob er wärmer
+        oder kühler als der Zeitplan ist und ob jemand da ist. Ist ein Sensor
+        unavailable oder unknown, gilt der nächste. Der Wert muss im Bereich des
+        Thermostats liegen und zu seiner Schrittweite passen. Nicht für
+        Raumfühler gedacht, sie liefern immer einen Wert.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: sensor
+              device_class: temperature
     presence_sensor:
       name: "Anwesenheits-Sensoren (optional)"
       description: >-
@@ -71,23 +88,6 @@ blueprint:
             - domain: binary_sensor
               device_class: presence
             - domain: input_boolean
-    override_sensor:
-      name: "Vorrang-Sensoren (optional)"
-      description: >-
-        Temperatursensoren, die statt des Zeitplans gelten, solange sie einen
-        Wert liefern, z. B. Template-Sensoren für Boost oder Urlaub. Die
-        Reihenfolge zählt: Der oberste mit einem Wert gilt, egal ob er wärmer
-        oder kühler als der Zeitplan ist und ob jemand da ist. Ist ein Sensor
-        unavailable oder unknown, gilt der nächste. Der Wert muss im Bereich des
-        Thermostats liegen und zu seiner Schrittweite passen. Nicht für
-        Raumfühler gedacht, sie liefern immer einen Wert.
-      default: []
-      selector:
-        entity:
-          multiple: true
-          filter:
-            - domain: sensor
-              device_class: temperature
     window_open_temp:
       name: "Frostschutz bei offenem Fenster"
       description: >-
@@ -120,8 +120,8 @@ blueprint:
 variables:
   _schedule: !input schedule
   _window_sensor: !input window_sensor
-  _presence_sensor: !input presence_sensor
   _override_sensor: !input override_sensor
+  _presence_sensor: !input presence_sensor
   _window_open_temp: !input window_open_temp
   _away_temp: !input away_temp
 
@@ -139,11 +139,11 @@ sensor:
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
       {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
+      {% set override = [_override_sensor] | flatten | map('states')
+         | map('float', none) | reject('none') | first | default(none) %}
       {% set presence = [_presence_sensor] | flatten | map('states') | list %}
       {% set away = presence
          and not presence | intersect(['home', 'on', 'unavailable', 'unknown']) %}
-      {% set override = [_override_sensor] | flatten | map('states')
-         | map('float', none) | reject('none') | first | default(none) %}
       {% if window_open %}
         {{ _window_open_temp }}
       {% elif override is not none %}
