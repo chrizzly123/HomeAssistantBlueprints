@@ -55,7 +55,7 @@ actions:
   # Start verloren. Auf unknown beim Sensor wird nicht gewartet: Dann gibt
   # es gerade keinen Sollwert, und der nächste löst selbst aus.
   - wait_template: >-
-      {{ states(_climate_entity) not in ['unavailable', 'unknown']
+      {{ has_value(_climate_entity)
          and not is_state(_target_sensor, 'unavailable') }}
 
   # Erst hier, weil der Modus nach dem Warten zählt, nicht beim Auslösen.

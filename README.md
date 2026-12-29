@@ -21,10 +21,30 @@ Die Blueprints arbeiten zusammen:
 - `heizungssteuerung` überträgt diesen Wert ins Thermostat, wenn sich die Entscheidung ändert oder der nächste Block beginnt, und das Thermostat im Modus `auto` ist. Manuelle Änderungen bleiben bis dahin stehen, höchstens bis zum nächsten HA-Start, Neuladen der Template-Entitäten oder Wechsel auf `auto`.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
+## Template-Blueprints einbinden
+
+Template-Blueprints werden im YAML eingebunden, nicht im UI. Fenster- und Anwesenheitssensoren sind optional:
+
+```yaml
+template:
+  - use_blueprint:
+      path: chrizzly123/auto_climate.yaml
+      input:
+        thermostat: climate.wohnzimmer_thermostat
+        auto_helper: input_boolean.wohnzimmer_automodus
+    unique_id: wohnzimmer_heizung
+  - use_blueprint:
+      path: chrizzly123/solltemperatur_sensor.yaml
+      input:
+        schedule: schedule.wohnzimmer_heizplan
+        window_sensor: binary_sensor.wohnzimmer_fenster
+        presence_sensor: [person.anna, person.ben]
+    unique_id: wohnzimmer_solltemperatur
+```
+
 ## Hinweise
 
-- **Namen und Bereich:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur". Einen anderen Namen setzt `name:` direkt neben `use_blueprint`. Die Namen enthalten den Raum nicht, den liefert der Bereich. HA bildet die Entity-ID aus Bereich und Name. Beide Template-Entitäten deshalb im UI dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. Dafür brauchen sie eine `unique_id` neben `use_blueprint`.
-- **Optionale Inputs:** Schlüssel ohne Wert ganz weglassen, nicht leer lassen.
+- **Namen und Bereich:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur". Einen anderen Namen setzt `name:` direkt neben `use_blueprint`. Die Namen enthalten den Raum nicht, den liefert der Bereich. HA bildet die Entity-ID aus Bereich und Name. Beide Template-Entitäten deshalb im UI dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. Dafür brauchen sie die `unique_id`.
 - **Zeitplan:** Er kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
 - **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat.
 

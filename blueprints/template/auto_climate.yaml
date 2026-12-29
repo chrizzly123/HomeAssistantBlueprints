@@ -83,9 +83,7 @@ variables:
 # Thermostat, Helfer oder Feuchtesensor ändern.
 climate:
   - name: "Heizung"
-    availability: >-
-      {{ states(_thermostat) not in ['unavailable', 'unknown'] and
-         states(_auto_helper) not in ['unavailable', 'unknown'] }}
+    availability: "{{ has_value(_thermostat) and has_value(_auto_helper) }}"
     temperature_unit: "°C"
     min_temperature: !input min_temp
     max_temperature: !input max_temp
@@ -99,7 +97,7 @@ climate:
     hvac_action: "{{ state_attr(_thermostat, 'hvac_action') }}"
     current_temperature: "{{ state_attr(_thermostat, 'current_temperature') }}"
     target_temperature: "{{ state_attr(_thermostat, 'temperature') }}"
-    current_humidity: "{{ states(_humidity_sensor) | float(none) }}"
+    current_humidity: "{{ states(_humidity_sensor or '') | float(none) }}"
     set_hvac_mode:
       # off lässt den Helfer stehen, damit nach dem Einschalten der vorherige
       # Modus wieder gilt. auto schaltet das Thermostat real auf heat.
