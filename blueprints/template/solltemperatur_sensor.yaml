@@ -60,14 +60,14 @@ blueprint:
         Reihenfolge zählt: Der oberste mit einem Wert gilt, egal ob er wärmer
         oder kühler als der Zeitplan ist und ob jemand da ist. Ist ein Sensor
         unavailable oder unknown, gilt der nächste. Der Wert muss im Bereich des
-        Thermostats liegen und zu seiner Schrittweite passen. Nicht für
-        Raumfühler gedacht, sie liefern immer einen Wert.
+        Thermostats liegen und zu seiner Schrittweite passen.
       default: []
       selector:
         entity:
           multiple: true
           filter:
             - domain: sensor
+              integration: template
               device_class: temperature
     presence_sensor:
       name: "Anwesenheits-Sensoren (optional)"

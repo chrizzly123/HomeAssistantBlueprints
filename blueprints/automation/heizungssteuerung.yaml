@@ -11,9 +11,9 @@ blueprint:
 
 
     Manuelle Änderungen am Thermostat bleiben stehen, bis einer dieser Fälle
-    eintritt, auch über einen Funkaussetzer hinweg. Fenster, Vorrang-Sensoren und
-    Anwesenheit beenden sie nur, wenn sich dadurch die Solltemperatur ändert. Hat
-    der Sensor keinen Wert, bleibt der Sollwert unverändert.
+    eintritt, auch über einen Funkaussetzer hinweg. Zwischen zwei
+    Block-Grenzen beendet der Sensor sie nur, wenn sich die Solltemperatur
+    ändert. Hat er keinen Wert, bleibt der Sollwert unverändert.
   domain: automation
   input:
     climate_entity:
@@ -97,12 +97,13 @@ actions:
   # auch wenn die Meldung veraltet ist. Deshalb warten, bis der eigene Wert
   # gemeldet ist. Steht der nächste Lauf schon an, reicht es, dass sein Wert
   # nicht der gemeldete ist. current zählt diesen Lauf mit, über 1 heißt also:
-  # Der nächste steht schon an.
+  # Der nächste steht schon an. Hat der Sensor gerade keinen Wert, z. B. beim
+  # Neuladen, ist der nächste noch offen und das Warten geht weiter.
   - wait_template: >-
       {% set reported = state_attr(_climate_entity, 'temperature') %}
       {{ reported == _target
          or (state_attr(this.entity_id, 'current') > 1
-             and states(_target_sensor) | float(none) != reported) }}
+             and states(_target_sensor) | float(none) not in [none, reported]) }}
 
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.
