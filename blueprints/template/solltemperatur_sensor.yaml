@@ -117,7 +117,6 @@ sensor:
   - name: "Solltemperatur"
     unit_of_measurement: "°C"
     device_class: temperature
-    icon: mdi:thermostat
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
       {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
