@@ -59,7 +59,11 @@ blueprint:
         Wert liefern, z. B. Template-Sensoren für Boost oder Urlaub. Die
         Reihenfolge zählt: Der oberste mit einem Wert gilt, egal ob er wärmer
         oder kühler als der Zeitplan ist und ob jemand da ist. Der Wert muss im
-        Bereich des Thermostats liegen und zu seiner Schrittweite passen.
+        Bereich des Thermostats liegen und zu seiner Schrittweite passen. Am
+        besten fragen die Sensoren ihre Quelle direkt ab (Kalender, Timer,
+        Schalter): Hängt einer an einer anderen Template-Entität, hat er beim
+        Neuladen der Template-Entitäten kurz keinen Wert, und danach kann die
+        Temperatur aus dem Zeitplan stehen bleiben.
       default: []
       selector:
         entity:

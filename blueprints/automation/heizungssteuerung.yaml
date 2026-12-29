@@ -75,11 +75,11 @@ actions:
   # Bekannte Lücken, der falsche Wert bleibt stehen, bis erneut geschrieben
   # wird:
   # - Das Schreiben schlägt fehl. Fehler im Log.
-  # - Die Template-Entitäten werden neu geladen, während ein Vorrang-Sensor oder
-  #   ein Fenster-Sensor gilt, der selbst ein Template ist. Der Sollwert springt
-  #   dann kurz auf den Zeitplan und zurück. Den zweiten Befehl überspringt
-  #   Matter, wenn der erste noch läuft: Es vergleicht mit dem zuletzt
-  #   gemeldeten Wert. Kein Hinweis im Log.
+  # - Der Sollwert springt beim Neuladen der Template-Entitäten um und gleich
+  #   zurück. Ist climate_entity selbst ein Template, bricht HA dabei den Lauf
+  #   mit dem ersten Befehl ab, der Befehl ist aber schon unterwegs. Den zweiten
+  #   überspringt Matter, weil das Thermostat noch den alten Wert meldet. Kein
+  #   Hinweis im Log.
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto, z. B.
   #   weil es in dieser Zeit am Gerät eingeschaltet wird.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein. Sein
