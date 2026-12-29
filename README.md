@@ -42,11 +42,16 @@ template:
     unique_id: wohnzimmer_solltemperatur
 ```
 
-Danach im UI eine Automation aus dem Blueprint "Heizungssteuerung" anlegen, und zwar mit der Climate-Entität aus `auto_climate`, nicht mit dem echten Thermostat. Das kennt kein `auto`, die Automation würde deshalb nie schreiben, auch ohne Hinweis im Log.
+Danach im UI, in dieser Reihenfolge:
+
+1. Beide Entitäten dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. HA bildet die Entity-ID aus Bereich und Name, z. B. `climate.wohnzimmer_heizung`. Dafür brauchen sie die `unique_id`.
+2. Eine Automation aus dem Blueprint "Heizungssteuerung" anlegen, und zwar mit der Climate-Entität aus `auto_climate`, nicht mit dem echten Thermostat. Das kennt kein `auto`.
+
+Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird der Raum nicht geregelt, auch ohne Hinweis im Log.
 
 ## Hinweise
 
-- **Namen und Bereich:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur". Einen anderen Namen setzt `name:` direkt neben `use_blueprint`. Die Namen enthalten den Raum nicht, den liefert der Bereich. HA bildet die Entity-ID aus Bereich und Name. Beide Template-Entitäten deshalb im UI dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. Dafür brauchen sie die `unique_id`.
+- **Namen:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur", ohne Raum, den liefert der Bereich. Einen anderen Namen setzt `name:` direkt neben `use_blueprint`.
 - **Optionale Inputs:** Schlüssel ohne Wert ganz weglassen, nicht leer lassen. Ein leerer `window_sensor` oder `presence_sensor` macht den Solltemperatur-Sensor `unavailable`, und der Raum wird nicht geregelt.
 - **Aus und wieder an:** Am Gerät eingeschaltet, gilt der Modus von vorher. Über HA (`climate.toggle`, `climate.turn_on`) landet das Thermostat immer auf `heat`, also ohne Zeitplan, bis jemand `auto` wählt. Das gibt HA so vor.
 - **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.

@@ -122,9 +122,8 @@ sensor:
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
       {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
       {% set presence = [_presence_sensor] | flatten | map('states') | list %}
-      {% set present = presence
-         | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
-      {% set away = presence and not present %}
+      {% set away = presence
+         and not presence | intersect(['home', 'on', 'unavailable', 'unknown']) %}
       {% if window_open %}
         {{ _window_open_temp }}
       {% elif away and planned is not none %}
