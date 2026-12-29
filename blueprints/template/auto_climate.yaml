@@ -1,5 +1,3 @@
-# Beispiel für einen ganzen Raum: README.md
-
 blueprint:
   name: "Climate mit virtuellem Auto-Modus"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/auto_climate.yaml
@@ -100,19 +98,11 @@ climate:
     max_temperature: !input max_temp
     target_temperature_step: !input temp_step
     hvac_modes: "{{ ['off', 'heat', 'auto'] }}"
-    # off hat Vorrang vor dem Helfer, damit nicht "auto" angezeigt wird, während
-    # das Gerät aus ist.
+    # auto nur, solange das Gerät heizt. Sonst stünde dort "auto", während es
+    # aus ist.
     hvac_mode: >-
-      {% set t = states(_thermostat) %}
-      {% if t == 'off' %}
-        off
-      {% elif is_state(_auto_helper, 'on') %}
-        auto
-      {% elif t == 'heat' %}
-        heat
-      {% else %}
-        {{ none }}
-      {% endif %}
+      {{ 'auto' if is_state(_thermostat, 'heat') and is_state(_auto_helper, 'on')
+         else states(_thermostat) }}
     hvac_action: "{{ state_attr(_thermostat, 'hvac_action') }}"
     current_temperature: "{{ state_attr(_thermostat, 'current_temperature') }}"
     target_temperature: "{{ state_attr(_thermostat, 'temperature') }}"

@@ -1,5 +1,3 @@
-# Beispiel für einen ganzen Raum: README.md
-
 blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur_sensor.yaml
