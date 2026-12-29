@@ -132,5 +132,4 @@ sensor:
         {{ planned }}
       {% endif %}
     attributes:
-      # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur.
       naechster_wechsel: "{{ state_attr(_schedule, 'next_event') }}"
