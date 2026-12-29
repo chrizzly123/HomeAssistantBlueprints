@@ -41,9 +41,7 @@ blueprint:
           description: >-
             Zeitplan-Helfer (schedule). Jeder Block braucht unter "Zusätzliche
             Daten" die Solltemperatur, z. B. "temperature: 21". Dezimalwerte mit
-            Punkt (21.5) und passend zur Schrittweite des Thermostats: Rundet es
-            einen Wert, wartet die Heizungssteuerung bis zum nächsten Wechsel
-            vergeblich auf dessen Bestätigung.
+            Punkt (21.5) und passend zur Schrittweite des Thermostats.
           selector:
             entity:
               filter:
@@ -143,17 +141,11 @@ sensor:
     device_class: temperature
     icon: mdi:thermostat
     state: >-
-      {# Was melden die Sensoren? #}
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
-      {% set windows = [_window_sensor] | flatten | map('states') | list %}
+      {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
       {% set presence = [_presence_sensor] | flatten | map('states') | list %}
-
-      {# Was heißt das für den Raum? #}
-      {% set window_open = 'on' in windows %}
-      {% set away = presence != [] and presence
-         | select('in', ['home', 'on', 'unavailable', 'unknown']) | list == [] %}
-
-      {# Was gilt? #}
+      {% set away = presence and not presence
+         | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
       {% if window_open %}
         {{ _window_open_temp }}
       {% elif away and planned is not none %}

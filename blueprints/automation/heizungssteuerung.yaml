@@ -80,7 +80,8 @@ actions:
   #   will. Kein Hinweis im Log.
   # - Der Sollwert wechselt mehrmals schneller, als das Thermostat meldet, und
   #   es meldet jeden Zwischenwert einzeln nach. Kein Hinweis im Log.
-  # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto.
+  # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto, z. B.
+  #   weil es in dieser Zeit am Gerät eingeschaltet wird.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
   #   "Already running" im Log.
   # Außerdem wird eine manuelle Änderung einmal überschrieben, wenn ein Lauf noch

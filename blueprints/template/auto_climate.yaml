@@ -8,9 +8,10 @@ blueprint:
     HVAC-Modus "auto", damit eigene Automationen nur dann zeitgesteuert die
     Temperatur setzen, wenn die Climate-Entität auf "auto" steht. Der Zustand
     "auto" liegt in einem input_boolean, der pro Thermostat angelegt werden muss.
-    Er überlebt Neustarts und Ausfälle des Thermostats. Wird das Thermostat am
-    Gerät ausgeschaltet, zeigt die Entität "off". Der Helfer bleibt an, beim
-    Einschalten steht sie also wieder auf "auto". Optional:
+    Er überlebt Neustarts und Ausfälle des Thermostats. Ist das Thermostat
+    aus, zeigt die Entität "off". Der Helfer bleibt dabei unverändert: Wird das
+    Thermostat am Gerät eingeschaltet, gilt wieder der Modus von vorher.
+    climate.turn_on führt dagegen immer zu "heat". Optional:
     Luftfeuchtigkeitssensor (nur Anzeige, keine Regelung).
   domain: template
   input:
@@ -115,40 +116,24 @@ climate:
     hvac_action: "{{ state_attr(_thermostat, 'hvac_action') }}"
     current_temperature: "{{ state_attr(_thermostat, 'current_temperature') }}"
     target_temperature: "{{ state_attr(_thermostat, 'temperature') }}"
-    current_humidity: >-
-      {% if _humidity_sensor is string and _humidity_sensor | length > 0 %}
-        {{ states(_humidity_sensor) | float(none) }}
-      {% else %}
-        {{ none }}
-      {% endif %}
+    current_humidity: "{{ states(_humidity_sensor) | float(none) }}"
     set_hvac_mode:
-      # auto erst betreten, wenn das Thermostat umgeschaltet ist, und
-      # verlassen, bevor es umgeschaltet wird. Sonst schreibt die
-      # Heizungssteuerung, während set_hvac_mode noch läuft oder das Gerät
-      # schon aus ist. auto schaltet das Thermostat real auf heat.
+      # off lässt den Helfer stehen, damit nach dem Einschalten der vorherige
+      # Modus wieder gilt. auto schaltet das Thermostat real auf heat.
       #
       # Bekannte Lücke: Wer den Modus erneut wechselt, während das Thermostat
       # noch umschaltet, dessen zweiter Wechsel wird verworfen. "Already
       # running" im Log.
-      - if: "{{ hvac_mode == 'auto' }}"
+      - if: "{{ hvac_mode != 'off' }}"
         then:
-          - action: climate.set_hvac_mode
-            target:
-              entity_id: !input thermostat
-            data:
-              hvac_mode: "heat"
-          - action: input_boolean.turn_on
+          - action: "input_boolean.turn_{{ 'on' if hvac_mode == 'auto' else 'off' }}"
             target:
               entity_id: !input auto_helper
-        else:
-          - action: input_boolean.turn_off
-            target:
-              entity_id: !input auto_helper
-          - action: climate.set_hvac_mode
-            target:
-              entity_id: !input thermostat
-            data:
-              hvac_mode: "{{ hvac_mode }}"
+      - action: climate.set_hvac_mode
+        target:
+          entity_id: !input thermostat
+        data:
+          hvac_mode: "{{ 'heat' if hvac_mode == 'auto' else hvac_mode }}"
     set_temperature:
       - action: climate.set_temperature
         target:

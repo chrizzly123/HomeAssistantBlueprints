@@ -13,7 +13,7 @@ Blueprints für Home Assistant, mit denen Heizkörperthermostate pro Raum einem 
 Der Import legt die Dateien im Unterordner `chrizzly123/` ab. Für die Template-Blueprints gilt außerdem:
 
 - Meldet der Import "Unsupported domain", ist die Template-Integration nicht geladen. Dafür genügt `template: []` in der `configuration.yaml` und ein Neustart.
-- HA zeigt sie nicht in der Blueprint-Übersicht an. Zum Aktualisieren erneut über den Button hier importieren und danach die Template-Entitäten neu laden.
+- HA zeigt sie nicht in der Blueprint-Übersicht an. Zum Aktualisieren erneut über den Button hier importieren, HA lädt die Template-Entitäten dabei neu.
 
 Die Blueprints arbeiten zusammen:
 
