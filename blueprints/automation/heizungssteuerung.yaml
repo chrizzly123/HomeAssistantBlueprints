@@ -102,6 +102,3 @@ actions:
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.
 mode: queued
-# Ist die Schlange voll, etwa bei einem langen Funkausfall, fallen weitere Läufe
-# weg. Das schadet nicht, weil die wartenden den aktuellen Sollwert lesen.
-max_exceeded: silent
