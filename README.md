@@ -68,7 +68,7 @@ template:
       input:
         thermostat: climate.wohnzimmer_heizkorperthermostat
         auto_helper: input_boolean.wohnzimmer_heizung_automodus
-        humidity_sensor: sensor.wohnzimmer_luftfeuchtigkeit # optional
+        humidity_sensor: sensor.wohnzimmer_luftfeuchtigkeit # optional, sonst Schlüssel weglassen
     unique_id: wohnzimmer_heizung
   - use_blueprint:
       path: chrizzly123/solltemperatur_sensor.yaml

@@ -9,7 +9,8 @@ blueprint:
     Er überlebt Neustarts und Ausfälle des Thermostats. Ist das Thermostat
     aus, zeigt die Entität "off". Der Helfer bleibt dabei unverändert: Wird das
     Thermostat am Gerät eingeschaltet, gilt wieder der Modus von vorher.
-    climate.turn_on führt dagegen immer zu "heat". Optional:
+    climate.turn_on führt dagegen immer zu "heat". Nicht für Thermostate, die
+    selbst "auto" haben: Ihr "auto" gilt unabhängig vom Helfer. Optional:
     Luftfeuchtigkeitssensor (nur Anzeige, keine Regelung).
   domain: template
   input:
