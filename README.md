@@ -17,7 +17,7 @@ Der Import legt die Dateien im Unterordner `chrizzly123/` ab. Für die Template-
 
 Die Blueprints arbeiten zusammen:
 
-- `solltemperatur_sensor` entscheidet, was im Raum gilt: der Frostschutz, solange mindestens ein Fenster offen ist, sonst die Temperatur aus dem Zeitplan-Helfer (Wochenplan im UI oder per YAML). Ist niemand da, wird sie auf die Temperatur bei Abwesenheit begrenzt.
+- `solltemperatur_sensor` entscheidet anhand von Zeitplan, Fenstern und Anwesenheit, welche Temperatur im Raum gilt.
 - `heizungssteuerung` überträgt diesen Wert ins Thermostat, solange es im Modus `auto` ist. Wann genau geschrieben wird und wie lange manuelle Änderungen gelten, steht in der Beschreibung des Blueprints.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
@@ -37,7 +37,7 @@ template:
       path: chrizzly123/solltemperatur_sensor.yaml
       input:
         schedule: schedule.wohnzimmer_heizplan
-        window_sensor: binary_sensor.wohnzimmer_fenster
+        window_sensor: [binary_sensor.wohnzimmer_fenster]
         presence_sensor: [person.anna, person.ben]
     unique_id: wohnzimmer_solltemperatur
 ```

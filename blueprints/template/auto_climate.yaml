@@ -104,21 +104,32 @@ climate:
       # Wechsel von off auf heat kurz auf auto, und die Heizungssteuerung würde
       # den Sollwert schreiben.
       #
-      # Bekannte Lücke: Wer den Modus erneut wechselt, während das Thermostat
-      # noch umschaltet, dessen zweiter Wechsel wird verworfen. Wer nach auto
-      # sofort ausschaltet, dessen Thermostat heizt also weiter. "Already
-      # running" im Log.
+      # Zwischen heat und auto geht kein Befehl ans Thermostat, es steht schon
+      # auf heat. off wird immer gesendet, auch wenn der gemeldete Modus veraltet
+      # ist.
+      #
+      # Bekannte Lücken:
+      # - Wer den Modus erneut wechselt, während das Thermostat noch zwischen
+      #   off und heat umschaltet, dessen zweiter Wechsel wird verworfen. Wer es
+      #   einschaltet und sofort wieder ausschaltet, bei dem heizt es also
+      #   weiter. "Already running" im Log.
+      # - Meldet ein Thermostat off verspätet, bleibt es aus, wenn man es davor
+      #   wieder einschaltet. Kein Hinweis im Log.
       - if: "{{ hvac_mode != 'off' }}"
         then:
           - action: "input_boolean.turn_{{ 'on' if hvac_mode == 'auto' else 'off' }}"
             target:
               entity_id: !input auto_helper
+      - condition: "{{ hvac_mode == 'off' or not is_state(_thermostat, 'heat') }}"
       - action: climate.set_hvac_mode
         target:
           entity_id: !input thermostat
         data:
           hvac_mode: "{{ 'off' if hvac_mode == 'off' else 'heat' }}"
     set_temperature:
+      # Bekannte Lücke: Wer die Temperatur erneut ändert, während der erste
+      # Befehl noch läuft, dessen zweiter Wert wird verworfen. "Already running"
+      # im Log.
       - action: climate.set_temperature
         target:
           entity_id: !input thermostat

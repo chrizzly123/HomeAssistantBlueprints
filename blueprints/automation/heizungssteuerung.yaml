@@ -82,8 +82,9 @@ actions:
   #   es meldet jeden Zwischenwert einzeln nach. Kein Hinweis im Log.
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto, z. B.
   #   weil es in dieser Zeit am Gerät eingeschaltet wird.
-  # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
-  #   "Already running" im Log.
+  # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein. Sein
+  #   Wert bleibt dann stehen, auch bei offenem Fenster. "Already running" im
+  #   Log.
   # Außerdem wird eine manuelle Änderung einmal überschrieben, wenn ein Lauf noch
   # auf seine Bestätigung wartet und der nächste schon ansteht.
   - action: climate.set_temperature
