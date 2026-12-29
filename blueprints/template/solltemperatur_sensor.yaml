@@ -1,48 +1,3 @@
-# Ablage: config/blueprints/template/solltemperatur_sensor.yaml
-#
-# Jeder Block im Zeitplan-Helfer bekommt unter "Zusätzliche Daten" die
-# Solltemperatur, z. B. "temperature: 21". Dezimalwerte mit Punkt (21.5).
-# Nachtblöcke werden um Mitternacht geteilt (22:00–24:00 und 00:00–06:00).
-#
-# Beispiel, z. B. in einem Package. Der Zeitplan kann auch im UI angelegt
-# werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan). Nach
-# Änderungen im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen
-# neu zu laden, beendet auch manuelle Änderungen am Thermostat.
-#
-# schedule:
-#   wohnzimmer_heizplan:
-#     name: Heizplan
-#     monday: &werktag
-#       - { from: "00:00:00", to: "06:00:00", data: { temperature: 18 } }
-#       - { from: "06:00:00", to: "22:00:00", data: { temperature: 21 } }
-#       - { from: "22:00:00", to: "24:00:00", data: { temperature: 18 } }
-#     tuesday: *werktag
-#     wednesday: *werktag
-#     thursday: *werktag
-#     friday: *werktag
-#     saturday: &wochenende
-#       - { from: "00:00:00", to: "08:00:00", data: { temperature: 18 } }
-#       - { from: "08:00:00", to: "23:00:00", data: { temperature: 21 } }
-#       - { from: "23:00:00", to: "24:00:00", data: { temperature: 18 } }
-#     sunday: *wochenende
-#
-# template:
-#   - use_blueprint:
-#       path: solltemperatur_sensor.yaml
-#       input:
-#         name: Solltemperatur
-#         schedule: schedule.wohnzimmer_heizplan
-#         window_sensor: # optional, sonst Schlüssel weglassen
-#           - binary_sensor.wohnzimmer_fenster_links
-#           - binary_sensor.wohnzimmer_fenster_rechts
-#         presence_sensor: # optional, sonst Schlüssel weglassen
-#           - person.anna
-#           - person.ben
-#     unique_id: wohnzimmer_solltemperatur
-#
-# unique_id ist nötig, damit sich ein Bereich zuordnen lässt. Mehrere Räume
-# können sich einen Zeitplan teilen.
-
 blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur_sensor.yaml
@@ -60,108 +15,89 @@ blueprint:
 
 
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
-    an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, und wenn
-    jemand das Ende des aktiven Blocks ändert. Mit der Heizungssteuerung endet
-    dadurch jedes Mal eine manuelle Änderung. Fenster und Anwesenheit beenden
-    sie nur, wenn sich dadurch die Solltemperatur ändert.
+    an jeder Grenze, auch bei gleicher Temperatur und um Mitternacht, damit die
+    Heizungssteuerung dort neu schreibt.
   domain: template
   input:
-    name:
-      name: "Name des Sensors"
+    schedule:
+      name: "Zeitplan"
       description: >-
-        Anzeigename ohne Raum (z. B. Solltemperatur). Den Raum liefert der
-        Bereich; HA bildet die Entity-ID aus Bereich und Name.
-      default: "Solltemperatur"
+        Zeitplan-Helfer (schedule). Jeder Block braucht unter "Zusätzliche
+        Daten" die Solltemperatur, z. B. "temperature: 21". Dezimalwerte mit
+        Punkt (21.5) und passend zur Schrittweite des Thermostats.
       selector:
-        text:
-
-    sources:
-      name: "Eingänge"
-      icon: mdi:import
-      input:
-        schedule:
-          name: "Zeitplan"
-          description: >-
-            Zeitplan-Helfer (schedule) mit "temperature" in den zusätzlichen
-            Daten jedes Blocks.
-          selector:
-            entity:
-              filter:
-                - domain: schedule
-        window_sensor:
-          name: "Fenster-Sensoren (optional)"
-          description: >-
-            Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
-            Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
-            unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
-            besten die Sensoren direkt wählen: Ist einer selbst ein Template
-            (z. B. für delay_off), gilt sein Fenster beim Neuladen der
-            Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
-            ohne Frostschutz bleiben. Hängt ein Sensor auf "on", lässt sich der
-            Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
-            wird.
-          default: []
-          selector:
-            entity:
-              multiple: true
-              filter:
-                - domain: binary_sensor
-                  device_class:
-                    - window
-                    - door
-                    - opening
-        presence_sensor:
-          name: "Anwesenheits-Sensoren (optional)"
-          description: >-
-            Wer oder was zeigt, dass jemand da ist: Personen (z. B. über die
-            Home-Assistant-App), binäre Sensoren oder Schalter-Helfer
-            (input_boolean, z. B. für Gäste ohne App oder zum Vorheizen). Als
-            anwesend zählen "home" und "on", bei Personen also nur die Zone
-            Zuhause. Abgesenkt wird erst, wenn alle abwesend melden. Ist einer
-            unavailable oder unknown, zählt er als anwesend, damit ein Ausfall
-            niemanden frieren lässt. Ohne Sensor wird nie abgesenkt.
-          default: []
-          selector:
-            entity:
-              multiple: true
-              filter:
-                - domain: person
-                - domain: binary_sensor
-                  device_class: presence
-                - domain: input_boolean
-
-    temperatures:
-      name: "Temperaturen"
-      icon: mdi:snowflake-thermometer
-      input:
-        window_open_temp:
-          name: "Frostschutz bei offenem Fenster"
-          description: >-
-            Gilt, solange mindestens ein Fenster offen ist. Muss im Bereich des
-            Thermostats liegen (min_temp), sonst lehnt HA den Wert mit einem
-            Fehler im Log ab.
-          default: 5
-          selector:
-            number:
-              min: 5
-              max: 15
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
-        away_temp:
-          name: "Temperatur bei Abwesenheit"
-          description: >-
-            Begrenzt den Zeitplan, solange niemand da ist. Verlangt er weniger
-            (z. B. nachts), gilt der Zeitplan. Die Vorgabe entspricht der
-            Empfehlung des Umweltbundesamts für einige Stunden Abwesenheit.
-          default: 18
-          selector:
-            number:
-              min: 5
-              max: 25
-              step: 0.5
-              unit_of_measurement: "°C"
-              mode: slider
+        entity:
+          filter:
+            - domain: schedule
+    window_sensor:
+      name: "Fenster-Sensoren (optional)"
+      description: >-
+        Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
+        Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
+        unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
+        besten die Sensoren direkt wählen: Ist einer selbst ein Template
+        (z. B. für delay_off), gilt sein Fenster beim Neuladen der
+        Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
+        ohne Frostschutz bleiben. Hängt ein Sensor auf "on", lässt sich der
+        Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
+        wird.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+              device_class:
+                - window
+                - door
+                - opening
+    presence_sensor:
+      name: "Anwesenheits-Sensoren (optional)"
+      description: >-
+        Wer oder was zeigt, dass jemand da ist: Personen (z. B. über die
+        Home-Assistant-App), binäre Sensoren oder Schalter-Helfer
+        (input_boolean, z. B. für Gäste ohne App oder zum Vorheizen). Als
+        anwesend zählen "home" und "on", bei Personen also nur die Zone
+        Zuhause. Abgesenkt wird erst, wenn alle abwesend melden. Ist einer
+        unavailable oder unknown, zählt er als anwesend, damit ein Ausfall
+        niemanden frieren lässt. Ohne Sensor wird nie abgesenkt.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: person
+            - domain: binary_sensor
+              device_class: presence
+            - domain: input_boolean
+    window_open_temp:
+      name: "Frostschutz bei offenem Fenster"
+      description: >-
+        Gilt, solange mindestens ein Fenster offen ist. Muss im Bereich des
+        Thermostats liegen (min_temp), sonst lehnt HA den Wert mit einem
+        Fehler im Log ab.
+      default: 5
+      selector:
+        number:
+          min: 5
+          max: 15
+          step: 0.5
+          unit_of_measurement: "°C"
+          mode: slider
+    away_temp:
+      name: "Temperatur bei Abwesenheit"
+      description: >-
+        Begrenzt den Zeitplan, solange niemand da ist. Verlangt er weniger
+        (z. B. nachts), gilt der Zeitplan. Die Vorgabe entspricht der
+        Empfehlung des Umweltbundesamts für einige Stunden Abwesenheit.
+      default: 18
+      selector:
+        number:
+          min: 5
+          max: 25
+          step: 0.5
+          unit_of_measurement: "°C"
+          mode: slider
 
 variables:
   _schedule: !input schedule
@@ -175,23 +111,25 @@ variables:
 # werden soll.
 #
 # flatten, weil statt einer Liste auch eine einzelne Entity-ID erlaubt ist.
+# Die Zwischenwerte stehen im Template statt unter variables, weil HA Änderungen
+# von Entitäten nur im Template selbst verfolgt.
 sensor:
-  - name: !input name
+  - name: "Solltemperatur"
     unit_of_measurement: "°C"
     device_class: temperature
     icon: mdi:thermostat
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
       {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
-      {% set present = [_presence_sensor] | flatten | map('states')
-         | select('in', ['home', 'on', 'unavailable', 'unknown']) | list %}
+      {% set presence = [_presence_sensor] | flatten | map('states') | list %}
+      {% set away = presence
+         and not presence | intersect(['home', 'on', 'unavailable', 'unknown']) %}
       {% if window_open %}
         {{ _window_open_temp }}
-      {% elif planned is not none and _presence_sensor and not present %}
+      {% elif away and planned is not none %}
         {{ [planned, _away_temp] | min }}
       {% else %}
         {{ planned }}
       {% endif %}
     attributes:
-      # Ändert sich an jeder Block-Grenze, auch bei gleicher Temperatur.
       naechster_wechsel: "{{ state_attr(_schedule, 'next_event') }}"

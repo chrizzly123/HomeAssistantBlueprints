@@ -4,38 +4,38 @@ blueprint:
   description: >-
     Überträgt den Wert eines Solltemperatur-Sensors (Blueprint
     "Solltemperatur") ins Thermostat, solange es im Modus "auto" ist.
-    Geschrieben wird, wenn sich der Sensor ändert, beim Start von HA, beim
-    Neuladen der Template-Entitäten und beim Wechsel von heat oder off in den
-    Modus "auto". Ist das Thermostat gerade nicht erreichbar, wartet die
-    Automation darauf. Manuelle Änderungen am Thermostat bleiben stehen, bis
-    einer dieser Fälle eintritt, auch über einen Funkaussetzer hinweg. Hat der
-    Sensor keinen Wert, bleibt der Sollwert unverändert.
+    Geschrieben wird, wenn sich der Sensor ändert (auch an jeder Block-Grenze
+    des Zeitplans), beim Start von HA, beim Neuladen der Template-Entitäten und
+    beim Wechsel von heat oder off in den Modus "auto". Ist das Thermostat gerade
+    nicht erreichbar, wartet die Automation darauf.
+
+
+    Manuelle Änderungen am Thermostat bleiben stehen, bis einer dieser Fälle
+    eintritt, auch über einen Funkaussetzer hinweg. Fenster und Anwesenheit
+    beenden sie nur, wenn sich dadurch die Solltemperatur ändert. Hat der Sensor
+    keinen Wert, bleibt der Sollwert unverändert.
   domain: automation
   input:
-    devices:
-      name: "Geräte"
-      icon: mdi:thermostat
-      input:
-        climate_entity:
-          name: "Klima-Entität (Thermostat)"
-          description: >-
-            Climate-Entität des Raums. Sie muss den HVAC-Modus "auto" haben,
-            sonst regelt die Automation nie. Für Thermostate ohne "auto" den
-            Blueprint "Climate mit virtuellem Auto-Modus" davorschalten.
-          selector:
-            entity:
-              filter:
-                - domain: climate
-        target_sensor:
-          name: "Solltemperatur-Sensor"
-          description: >-
-            Sensor aus dem Blueprint "Solltemperatur".
-          selector:
-            entity:
-              filter:
-                - domain: sensor
-                  integration: template
-                  device_class: temperature
+    climate_entity:
+      name: "Klima-Entität (Thermostat)"
+      description: >-
+        Climate-Entität des Raums. Sie muss den HVAC-Modus "auto" haben,
+        sonst regelt die Automation nie. Für Thermostate ohne "auto" den
+        Blueprint "Climate mit virtuellem Auto-Modus" davorschalten.
+      selector:
+        entity:
+          filter:
+            - domain: climate
+    target_sensor:
+      name: "Solltemperatur-Sensor"
+      description: >-
+        Sensor aus dem Blueprint "Solltemperatur".
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              integration: template
+              device_class: temperature
 
 variables:
   _climate_entity: !input climate_entity
@@ -59,7 +59,7 @@ actions:
   # Start verloren. Auf unknown beim Sensor wird nicht gewartet: Dann gibt
   # es gerade keinen Sollwert, und der nächste löst selbst aus.
   - wait_template: >-
-      {{ states(_climate_entity) not in ['unavailable', 'unknown']
+      {{ has_value(_climate_entity)
          and not is_state(_target_sensor, 'unavailable') }}
 
   # Erst hier, weil der Modus nach dem Warten zählt, nicht beim Auslösen.
@@ -80,9 +80,11 @@ actions:
   #   will. Kein Hinweis im Log.
   # - Der Sollwert wechselt mehrmals schneller, als das Thermostat meldet, und
   #   es meldet jeden Zwischenwert einzeln nach. Kein Hinweis im Log.
-  # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto.
-  # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein.
-  #   "Already running" im Log.
+  # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto, z. B.
+  #   weil es in dieser Zeit am Gerät eingeschaltet wird.
+  # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein. Sein
+  #   Wert bleibt dann stehen, auch bei offenem Fenster. "Already running" im
+  #   Log.
   # Außerdem wird eine manuelle Änderung einmal überschrieben, wenn ein Lauf noch
   # auf seine Bestätigung wartet und der nächste schon ansteht.
   - action: climate.set_temperature
