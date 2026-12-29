@@ -35,13 +35,9 @@ blueprint:
       description: >-
         Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
         Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
-        unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
-        besten die Sensoren direkt wählen: Ist einer selbst ein Template
-        (z. B. für delay_off), gilt sein Fenster beim Neuladen der
-        Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
-        ohne Frostschutz bleiben. Hängt ein Sensor auf "on", lässt sich der
-        Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
-        wird.
+        unknown, gilt sein Fenster als zu; die anderen zählen weiter.
+        Hängt ein Sensor auf "on", lässt sich der Frostschutz umgehen, indem das
+        Thermostat von auto auf heat gestellt wird.
       default: []
       selector:
         entity:
@@ -58,9 +54,8 @@ blueprint:
         Temperatursensoren, die statt des Zeitplans gelten, solange sie einen
         Wert liefern, z. B. Template-Sensoren für Boost oder Urlaub. Die
         Reihenfolge zählt: Der oberste mit einem Wert gilt, egal ob er wärmer
-        oder kühler als der Zeitplan ist und ob jemand da ist. Ist ein Sensor
-        unavailable oder unknown, gilt der nächste. Der Wert muss im Bereich des
-        Thermostats liegen und zu seiner Schrittweite passen.
+        oder kühler als der Zeitplan ist und ob jemand da ist. Der Wert muss im
+        Bereich des Thermostats liegen und zu seiner Schrittweite passen.
       default: []
       selector:
         entity:
@@ -140,7 +135,7 @@ sensor:
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
       {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
       {% set override = [_override_sensor] | flatten | map('states')
-         | map('float', none) | reject('none') | first | default(none) %}
+         | select('is_number') | map('float') | first | default(none) %}
       {% set presence = [_presence_sensor] | flatten | map('states') | list %}
       {% set away = presence
          and not presence | intersect(['home', 'on', 'unavailable', 'unknown']) %}

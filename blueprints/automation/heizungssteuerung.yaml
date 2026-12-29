@@ -87,23 +87,33 @@ actions:
   #   Log.
   # Außerdem wird eine manuelle Änderung einmal überschrieben, wenn ein Lauf noch
   # auf seine Bestätigung wartet und der nächste schon ansteht.
-  - action: climate.set_temperature
-    target:
-      entity_id: !input climate_entity
-    data:
-      temperature: "{{ _target }}"
-
+  #
   # Matter überspringt einen Befehl, wenn das Thermostat den Wert schon meldet,
-  # auch wenn die Meldung veraltet ist. Deshalb warten, bis der eigene Wert
-  # gemeldet ist. Steht der nächste Lauf schon an, reicht es, dass sein Wert
-  # nicht der gemeldete ist. current zählt diesen Lauf mit, über 1 heißt also:
-  # Der nächste steht schon an. Hat der Sensor gerade keinen Wert, z. B. beim
-  # Neuladen, ist der nächste noch offen und das Warten geht weiter.
-  - wait_template: >-
-      {% set reported = state_attr(_climate_entity, 'temperature') %}
-      {{ reported == _target
-         or (state_attr(this.entity_id, 'current') > 1
-             and states(_target_sensor) | float(none) not in [none, reported]) }}
+  # auch wenn die Meldung veraltet ist. Deshalb erst weiter, wenn der eigene Wert
+  # gemeldet ist oder der Sensor einen Wert will, der weder der eigene noch der
+  # gemeldete ist. Will er den eigenen erneut, z. B. an der nächsten Block-Grenze,
+  # wird noch einmal gesendet, falls der Befehl verloren ging.
+  - repeat:
+      sequence:
+        - variables:
+            _announced: "{{ states[_target_sensor].last_updated | string }}"
+        - action: climate.set_temperature
+          target:
+            entity_id: !input climate_entity
+          data:
+            temperature: "{{ _target }}"
+        - wait_template: >-
+            {% set reported = state_attr(_climate_entity, 'temperature') %}
+            {{ reported == _target
+               or (reported is not none
+                   and states(_target_sensor) | float(none) not in [none, reported]
+                   and states[_target_sensor].last_updated | string != _announced) }}
+      until: >-
+        {% set reported = state_attr(_climate_entity, 'temperature') %}
+        {{ reported == _target
+           or (reported is not none
+               and states(_target_sensor) | float(none)
+                   not in [none, reported, _target]) }}
 
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.
