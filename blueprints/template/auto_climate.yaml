@@ -104,6 +104,10 @@ climate:
       # off lässt den Helfer stehen, damit nach dem Einschalten der vorherige
       # Modus wieder gilt. auto schaltet das Thermostat real auf heat.
       #
+      # Erst der Helfer, dann das Thermostat: Sonst stünde die Entität beim
+      # Wechsel von off auf heat kurz auf auto, und die Heizungssteuerung würde
+      # den Sollwert schreiben.
+      #
       # Bekannte Lücke: Wer den Modus erneut wechselt, während das Thermostat
       # noch umschaltet, dessen zweiter Wechsel wird verworfen. "Already
       # running" im Log.

@@ -12,30 +12,26 @@ blueprint:
     Sensor keinen Wert, bleibt der Sollwert unverändert.
   domain: automation
   input:
-    devices:
-      name: "Geräte"
-      icon: mdi:thermostat
-      input:
-        climate_entity:
-          name: "Klima-Entität (Thermostat)"
-          description: >-
-            Climate-Entität des Raums. Sie muss den HVAC-Modus "auto" haben,
-            sonst regelt die Automation nie. Für Thermostate ohne "auto" den
-            Blueprint "Climate mit virtuellem Auto-Modus" davorschalten.
-          selector:
-            entity:
-              filter:
-                - domain: climate
-        target_sensor:
-          name: "Solltemperatur-Sensor"
-          description: >-
-            Sensor aus dem Blueprint "Solltemperatur".
-          selector:
-            entity:
-              filter:
-                - domain: sensor
-                  integration: template
-                  device_class: temperature
+    climate_entity:
+      name: "Klima-Entität (Thermostat)"
+      description: >-
+        Climate-Entität des Raums. Sie muss den HVAC-Modus "auto" haben,
+        sonst regelt die Automation nie. Für Thermostate ohne "auto" den
+        Blueprint "Climate mit virtuellem Auto-Modus" davorschalten.
+      selector:
+        entity:
+          filter:
+            - domain: climate
+    target_sensor:
+      name: "Solltemperatur-Sensor"
+      description: >-
+        Sensor aus dem Blueprint "Solltemperatur".
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              integration: template
+              device_class: temperature
 
 variables:
   _climate_entity: !input climate_entity
@@ -106,3 +102,6 @@ actions:
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.
 mode: queued
+# Ist die Schlange voll, etwa bei einem langen Funkausfall, fallen weitere Läufe
+# weg. Das schadet nicht, weil die wartenden den aktuellen Sollwert lesen.
+max_exceeded: silent
