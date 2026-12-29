@@ -75,45 +75,21 @@ actions:
   # Bekannte Lücken, der falsche Wert bleibt stehen, bis erneut geschrieben
   # wird:
   # - Das Schreiben schlägt fehl. Fehler im Log.
-  # - Das Thermostat bestätigt einen Wert nie, und der Sensor wechselt zurück
-  #   auf den vorherigen. Bleibt so, bis der Sensor wieder einen anderen Wert
-  #   will. Kein Hinweis im Log.
-  # - Der Sollwert wechselt mehrmals schneller, als das Thermostat meldet, und
-  #   es meldet jeden Zwischenwert einzeln nach. Kein Hinweis im Log.
+  # - Die Template-Entitäten werden neu geladen, während ein Vorrang-Sensor oder
+  #   ein Fenster-Sensor gilt, der selbst ein Template ist. Der Sollwert springt
+  #   dann kurz auf den Zeitplan und zurück. Den zweiten Befehl überspringt
+  #   Matter, wenn der erste noch läuft: Es vergleicht mit dem zuletzt
+  #   gemeldeten Wert. Kein Hinweis im Log.
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto, z. B.
   #   weil es in dieser Zeit am Gerät eingeschaltet wird.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein. Sein
   #   Wert bleibt dann stehen, auch bei offenem Fenster. "Already running" im
   #   Log.
-  # Außerdem wird eine manuelle Änderung einmal überschrieben, wenn ein Lauf noch
-  # auf seine Bestätigung wartet und der nächste schon ansteht.
-  #
-  # Matter überspringt einen Befehl, wenn das Thermostat den Wert schon meldet,
-  # auch wenn die Meldung veraltet ist. Deshalb erst weiter, wenn der eigene Wert
-  # gemeldet ist oder der Sensor einen Wert will, der weder der eigene noch der
-  # gemeldete ist. Will er den eigenen erneut, z. B. an der nächsten Block-Grenze,
-  # wird noch einmal gesendet, falls der Befehl verloren ging.
-  - repeat:
-      sequence:
-        - variables:
-            _announced: "{{ states[_target_sensor].last_updated | string }}"
-        - action: climate.set_temperature
-          target:
-            entity_id: !input climate_entity
-          data:
-            temperature: "{{ _target }}"
-        - wait_template: >-
-            {% set reported = state_attr(_climate_entity, 'temperature') %}
-            {{ reported == _target
-               or (reported is not none
-                   and states(_target_sensor) | float(none) not in [none, reported]
-                   and states[_target_sensor].last_updated | string != _announced) }}
-      until: >-
-        {% set reported = state_attr(_climate_entity, 'temperature') %}
-        {{ reported == _target
-           or (reported is not none
-               and states(_target_sensor) | float(none)
-                   not in [none, reported, _target]) }}
+  - action: climate.set_temperature
+    target:
+      entity_id: !input climate_entity
+    data:
+      temperature: "{{ _target }}"
 
 # Läufe arbeiten nacheinander, damit sich ihre Befehle nicht überholen. Jeder
 # liest den Sollwert erst, wenn er dran ist.

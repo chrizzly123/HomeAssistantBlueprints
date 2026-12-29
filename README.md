@@ -56,7 +56,7 @@ Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird
 - **Vorrang-Sensoren:** Damit lässt sich der Zeitplan vorübergehend übersteuern, z. B. mit einem Template-Sensor für den Urlaub: `{{ 15 if is_state('calendar.urlaub', 'on') else none }}`. Bei `none` gilt wieder der Zeitplan.
 - **Aus und wieder an:** Am Gerät eingeschaltet, gilt der Modus von vorher. Über HA (`climate.toggle`, `climate.turn_on`) landet das Thermostat immer auf `heat`, also ohne Zeitplan und ohne Frostschutz bei offenem Fenster, bis jemand `auto` wählt. Das gibt HA so vor.
 - **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
-- **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat.
+- **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat. Gilt dabei gerade ein Vorrang-Sensor, kann die Temperatur aus dem Zeitplan stehen bleiben. Einmal `heat` und wieder `auto` wählen schreibt den richtigen Wert.
 
 ## Entwicklung
 

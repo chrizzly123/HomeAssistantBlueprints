@@ -35,9 +35,13 @@ blueprint:
       description: >-
         Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
         Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
-        unknown, gilt sein Fenster als zu; die anderen zählen weiter.
-        Hängt ein Sensor auf "on", lässt sich der Frostschutz umgehen, indem das
-        Thermostat von auto auf heat gestellt wird.
+        unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
+        besten die Sensoren direkt wählen: Ist einer selbst ein Template
+        (z. B. für delay_off), gilt sein Fenster beim Neuladen der
+        Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
+        ohne Frostschutz bleiben. Hängt ein Sensor auf "on", lässt sich der
+        Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
+        wird.
       default: []
       selector:
         entity:
