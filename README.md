@@ -23,7 +23,7 @@ Die Blueprints arbeiten zusammen:
 
 ## Template-Blueprints einbinden
 
-Template-Blueprints werden im YAML eingebunden, nicht im UI. Fenster- und Anwesenheitssensoren sind optional:
+Template-Blueprints werden im YAML eingebunden, nicht im UI. Zeitplan und `input_boolean` (Helfer für den Modus `auto`) müssen schon angelegt sein. Fenster- und Anwesenheitssensoren sind optional:
 
 ```yaml
 template:
@@ -45,7 +45,7 @@ template:
 ## Hinweise
 
 - **Namen und Bereich:** Die Template-Entitäten heißen "Heizung" und "Solltemperatur". Einen anderen Namen setzt `name:` direkt neben `use_blueprint`. Die Namen enthalten den Raum nicht, den liefert der Bereich. HA bildet die Entity-ID aus Bereich und Name. Beide Template-Entitäten deshalb im UI dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. Dafür brauchen sie die `unique_id`.
-- **Zeitplan:** Er kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
+- **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
 - **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat.
 
 ## Entwicklung

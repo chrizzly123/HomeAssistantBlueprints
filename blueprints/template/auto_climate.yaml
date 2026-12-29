@@ -118,7 +118,7 @@ climate:
         target:
           entity_id: !input thermostat
         data:
-          hvac_mode: "{{ 'heat' if hvac_mode == 'auto' else hvac_mode }}"
+          hvac_mode: "{{ 'off' if hvac_mode == 'off' else 'heat' }}"
     set_temperature:
       - action: climate.set_temperature
         target:
