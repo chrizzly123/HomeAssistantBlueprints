@@ -75,11 +75,10 @@ actions:
   # Bekannte Lücken, der falsche Wert bleibt stehen, bis erneut geschrieben
   # wird:
   # - Das Schreiben schlägt fehl. Fehler im Log.
+  # - Das Thermostat lehnt den Wert ab oder meldet ihn verspätet. Kein Hinweis
+  #   im Log.
   # - Der Sollwert springt beim Neuladen der Template-Entitäten um und gleich
-  #   zurück. Ist climate_entity selbst ein Template, bricht HA dabei den Lauf
-  #   mit dem ersten Befehl ab, der Befehl ist aber schon unterwegs. Den zweiten
-  #   überspringt Matter, weil das Thermostat noch den alten Wert meldet. Kein
-  #   Hinweis im Log.
+  #   zurück. Kein Hinweis im Log.
   # - Der Modus wechselt während eines Ausfalls des Thermostats auf auto, z. B.
   #   weil es in dieser Zeit am Gerät eingeschaltet wird.
   # - Jemand stellt im selben Moment die Temperatur über den Wrapper ein. Sein

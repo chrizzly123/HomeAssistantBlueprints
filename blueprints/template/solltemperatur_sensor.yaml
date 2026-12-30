@@ -8,11 +8,11 @@ blueprint:
     niemand da, wird der Zeitplan auf die Temperatur bei Abwesenheit begrenzt.
 
 
-    Außerhalb von Blöcken ist der Sensor ohne Vorrang-Wert "unbekannt", und das
-    Thermostat behält seinen Sollwert. Wird das letzte Fenster in so einer Lücke
-    geschlossen, endet ein Vorrang oder kommt jemand nach Hause, bleibt also der
-    vorige Wert bis zum nächsten Block stehen; der Zeitplan sollte die Woche
-    lückenlos abdecken.
+    Außerhalb von Blöcken ist der Sensor "unbekannt", solange kein Fenster offen
+    ist und kein Vorrang-Sensor einen Wert hat, und das Thermostat behält seinen
+    Sollwert. Wird das letzte Fenster in so einer Lücke geschlossen, endet ein
+    Vorrang oder kommt jemand nach Hause, bleibt also der vorige Wert bis zum
+    nächsten Block stehen; der Zeitplan sollte die Woche lückenlos abdecken.
 
 
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
@@ -36,12 +36,9 @@ blueprint:
         Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
         Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
         unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
-        besten die Sensoren direkt wählen: Ist einer selbst ein Template
-        (z. B. für delay_off), gilt sein Fenster beim Neuladen der
-        Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
-        ohne Frostschutz bleiben. Hängt ein Sensor auf "on", lässt sich der
-        Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
-        wird.
+        besten die Sensoren direkt wählen, keine Template-Sensoren. Hängt ein
+        Sensor auf "on", lässt sich der Frostschutz umgehen, indem das
+        Thermostat von auto auf heat gestellt wird.
       default: []
       selector:
         entity:
@@ -61,9 +58,7 @@ blueprint:
         oder kühler als der Zeitplan ist und ob jemand da ist. Der Wert muss im
         Bereich des Thermostats liegen und zu seiner Schrittweite passen. Am
         besten fragen die Sensoren ihre Quelle direkt ab (Kalender, Timer,
-        Schalter): Hängt einer an einer anderen Template-Entität, hat er beim
-        Neuladen der Template-Entitäten kurz keinen Wert, und danach kann die
-        Temperatur aus dem Zeitplan stehen bleiben.
+        Schalter), keine andere Template-Entität.
       default: []
       selector:
         entity:
