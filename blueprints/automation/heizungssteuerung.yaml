@@ -72,6 +72,9 @@ actions:
 
   - condition: "{{ _target is not none }}"
 
+  # Matter überspringt einen Befehl, wenn das Thermostat den Wert schon meldet,
+  # auch wenn die Meldung veraltet ist.
+  #
   # Bekannte Lücken, der falsche Wert bleibt stehen, bis erneut geschrieben
   # wird:
   # - Das Schreiben schlägt fehl. Fehler im Log.

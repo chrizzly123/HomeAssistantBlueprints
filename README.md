@@ -46,6 +46,7 @@ template:
       - name: "Urlaub"
         device_class: temperature
         unit_of_measurement: "°C"
+        unique_id: urlaub
         state: "{{ 15 if is_state('calendar.urlaub', 'on') else none }}"
 ```
 
@@ -63,7 +64,7 @@ Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird
 - **Vorrang-Sensoren:** Damit lässt sich der Zeitplan vorübergehend übersteuern, im Beispiel oben im Urlaub. Bei `none` gilt der nächste Vorrang-Sensor in der Liste, am Ende der Zeitplan.
 - **Aus und wieder an:** Am Gerät eingeschaltet, gilt der Modus von vorher. Über HA (`climate.toggle`, `climate.turn_on`) landet das Thermostat immer auf `heat`, also ohne Zeitplan und ohne Frostschutz bei offenem Fenster, bis jemand `auto` wählt. Das gibt HA so vor.
 - **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
-- **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Alle YAML-Konfigurationen neu zu laden, beendet auch manuelle Änderungen am Thermostat. Ist ein Fenster-Sensor selbst ein Template oder fragt ein Vorrang-Sensor eine andere Template-Entität ab, kann danach die Temperatur aus dem Zeitplan stehen bleiben, auch bei offenem Fenster. Einmal `heat` und dann wieder `auto` wählen schreibt den richtigen Wert.
+- **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Die Template-Entitäten neu zu laden, beendet auch manuelle Änderungen am Thermostat. Das passiert auch bei "Alle YAML-Konfigurationen" und beim Aktualisieren eines Template-Blueprints. Ist ein Fenster-Sensor selbst ein Template oder fragt ein Vorrang-Sensor eine andere Template-Entität ab, kann danach die Temperatur aus dem Zeitplan stehen bleiben, auch bei offenem Fenster. Einmal `heat` und dann wieder `auto` wählen schreibt den richtigen Wert.
 
 ## Entwicklung
 

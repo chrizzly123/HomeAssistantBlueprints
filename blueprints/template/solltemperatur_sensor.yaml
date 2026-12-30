@@ -36,9 +36,10 @@ blueprint:
         Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
         Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
         unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
-        besten die Sensoren direkt wählen, keine Template-Sensoren. Hängt ein
-        Sensor auf "on", lässt sich der Frostschutz umgehen, indem das
-        Thermostat von auto auf heat gestellt wird.
+        besten die Sensoren direkt wählen, keine Template-Sensoren (siehe
+        README, "Neu laden"). Hängt ein Sensor auf "on", lässt sich der
+        Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
+        wird.
       default: []
       selector:
         entity:
@@ -58,7 +59,7 @@ blueprint:
         oder kühler als der Zeitplan ist und ob jemand da ist. Der Wert muss im
         Bereich des Thermostats liegen und zu seiner Schrittweite passen. Am
         besten fragen die Sensoren ihre Quelle direkt ab (Kalender, Timer,
-        Schalter), keine andere Template-Entität.
+        Schalter), keine andere Template-Entität (siehe README, "Neu laden").
       default: []
       selector:
         entity:
