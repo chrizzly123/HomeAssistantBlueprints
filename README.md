@@ -38,14 +38,14 @@ template:
   - use_blueprint:
       path: chrizzly123/feste_temperatur_sensor.yaml
       input:
-        entities: [binary_sensor.wohnzimmer_fenster]
+        entity: [binary_sensor.wohnzimmer_fenster]
         temp: 5
     name: "Frostschutz"
     unique_id: wohnzimmer_frostschutz
   - use_blueprint:
       path: chrizzly123/feste_temperatur_sensor.yaml
       input:
-        entities: [person.anna, person.ben]
+        entity: [person.anna, person.ben]
         when: inactive
         temp: 17
     name: "Abwesenheit"
@@ -64,7 +64,7 @@ template:
   - use_blueprint:
       path: chrizzly123/feste_temperatur_sensor.yaml
       input:
-        entities: [calendar.urlaub]
+        entity: [calendar.urlaub]
         temp: 15
     name: "Urlaub"
     unique_id: urlaub
@@ -75,13 +75,15 @@ Danach im UI, in dieser Reihenfolge:
 1. Die Entitäten des Raums dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. HA bildet die Entity-ID aus Bereich und Name, z. B. `sensor.wohnzimmer_frostschutz`. Dafür brauchen sie die `unique_id`. Erst danach passen die IDs unter `override_sensor`.
 2. Eine Automation aus dem Blueprint "Heizungssteuerung" anlegen, und zwar mit der Climate-Entität aus `auto_climate`, nicht mit dem echten Thermostat. Das kennt kein `auto`.
 
-Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird der Raum nicht geregelt. Steht unter `override_sensor` eine falsche Entity-ID, wird dieser Sensor übergangen, beim Frostschutz also auch bei offenem Fenster geheizt. In beiden Fällen steht kein Hinweis im Log.
+Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird der Raum nicht geregelt, und im Log steht kein Hinweis darauf. Bei einer falschen Entity-ID unter `override_sensor` ist der Solltemperatur-Sensor `unavailable`, und der Raum wird ebenfalls nicht geregelt.
 
 ## Hinweise
 
 - **Namen:** Die Template-Entitäten heißen "Heizung", "Solltemperatur" und "Feste Temperatur", ohne Raum, den liefert der Bereich. Einen anderen Namen setzt `name:` direkt neben `use_blueprint`, bei mehreren Vorrang-Sensoren pro Raum ist das nötig.
 - **Optionale Inputs:** Schlüssel ohne Wert ganz weglassen, nicht leer lassen. Ein leerer `override_sensor` macht den Solltemperatur-Sensor `unavailable`, und der Raum wird nicht geregelt.
-- **Vorrang-Sensoren:** Hat einer keinen Wert, gilt der nächste in der Liste, am Ende der Zeitplan. Der Frostschutz gehört nach ganz oben, die Abwesenheit nach ganz unten. Ihre Temperatur sollte nicht über der niedrigsten im Zeitplan liegen, sonst wird bei Abwesenheit mehr geheizt als geplant. Hängt ein Fenster-Sensor auf "on", lässt sich der Frostschutz umgehen, indem das Thermostat von `auto` auf `heat` gestellt wird.
+- **Reihenfolge der Vorrang-Sensoren:** Hat einer keinen Wert, gilt der nächste in der Liste, am Ende der Zeitplan. Der Frostschutz gehört nach ganz oben, die Abwesenheit nach ganz unten.
+- **Temperatur bei Abwesenheit:** Sie sollte nicht über der niedrigsten im Zeitplan liegen, sonst wird bei Abwesenheit mehr geheizt als geplant.
+- **Hängender Fenster-Sensor:** Bleibt einer auf "on", lässt sich der Frostschutz umgehen, indem das Thermostat von `auto` auf `heat` gestellt wird.
 - **Aus und wieder an:** Am Gerät eingeschaltet, gilt der Modus von vorher. Über HA (`climate.toggle`, `climate.turn_on`) landet das Thermostat immer auf `heat`, also ohne Zeitplan und ohne Frostschutz bei offenem Fenster, bis jemand `auto` wählt. Das gibt HA so vor.
 - **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
 - **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Die Template-Entitäten neu zu laden, beendet auch manuelle Änderungen am Thermostat. Das passiert auch bei "Alle YAML-Konfigurationen" und beim Aktualisieren eines Template-Blueprints. Fragt ein Vorrang-Sensor eine andere Template-Entität ab, z. B. einen Fenster-Sensor, der selbst ein Template ist, kann danach die Temperatur aus dem Zeitplan stehen bleiben, auch bei offenem Fenster. Einmal `heat` und dann wieder `auto` wählen schreibt den richtigen Wert.

@@ -14,7 +14,7 @@ blueprint:
     als anwesend.
   domain: template
   input:
-    entities:
+    entity:
       name: "Entitäten"
       description: >-
         Wovon der Vorrang abhängt. Am besten die Quelle direkt wählen, keine
@@ -57,7 +57,7 @@ blueprint:
           mode: slider
 
 variables:
-  _entities: !input entities
+  _entity: !input entity
   _when: !input when
   _temp: !input temp
 
@@ -69,11 +69,13 @@ sensor:
     unit_of_measurement: "°C"
     device_class: temperature
     state: >-
-      {% set current = [_entities] | flatten | map('states') | list %}
+      {% set current = [_entity] | flatten | map('states') | list %}
       {% set active = current | intersect(['on', 'active', 'home']) %}
       {% set failed = current | intersect(['unavailable', 'unknown']) %}
-      {% if _when == 'inactive' %}
-        {{ _temp if current and not active and not failed else none }}
+      {% if _when == 'active' and active %}
+        {{ _temp }}
+      {% elif _when == 'inactive' and current and not active and not failed %}
+        {{ _temp }}
       {% else %}
-        {{ _temp if active else none }}
+        {{ none }}
       {% endif %}
