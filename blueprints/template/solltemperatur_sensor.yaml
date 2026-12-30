@@ -2,17 +2,15 @@ blueprint:
   name: "Solltemperatur"
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur_sensor.yaml
   description: >-
-    Entscheidet, welche Solltemperatur in einem Raum gilt: der Frostschutz,
-    solange mindestens ein Fenster offen ist, sonst der erste Vorrang-Sensor mit
-    einem Wert, sonst die Temperatur bei Abwesenheit, solange niemand da ist,
-    sonst die Temperatur aus dem aktiven Block des Zeitplans.
+    Entscheidet, welche Solltemperatur in einem Raum gilt: der oberste
+    Vorrang-Sensor mit einem Wert, sonst die Temperatur aus dem aktiven Block des
+    Zeitplans.
 
 
-    Außerhalb von Blöcken ist der Sensor "unbekannt", solange nichts davon den
-    Zeitplan übersteuert, und das Thermostat behält seinen Sollwert. Wird das
-    letzte Fenster in so einer Lücke geschlossen, endet ein Vorrang oder kommt
-    jemand nach Hause, bleibt also der vorige Wert bis zum nächsten Block stehen;
-    der Zeitplan sollte die Woche lückenlos abdecken.
+    Außerhalb von Blöcken ist der Sensor ohne Vorrang "unbekannt", und das
+    Thermostat behält seinen Sollwert. Endet ein Vorrang in so einer Lücke, bleibt
+    also der vorige Wert bis zum nächsten Block stehen; der Zeitplan sollte die
+    Woche lückenlos abdecken.
 
 
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
@@ -30,36 +28,17 @@ blueprint:
         entity:
           filter:
             - domain: schedule
-    window_sensor:
-      name: "Fenster-Sensoren (optional)"
-      description: >-
-        Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
-        Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
-        unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
-        besten die Sensoren direkt wählen, keine Template-Sensoren (siehe
-        README, "Neu laden"). Hängt ein Sensor auf "on", lässt sich der
-        Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
-        wird.
-      default: []
-      selector:
-        entity:
-          multiple: true
-          filter:
-            - domain: binary_sensor
-              device_class:
-                - window
-                - door
-                - opening
     override_sensor:
       name: "Vorrang-Sensoren (optional)"
       description: >-
         Temperatursensoren, die statt des Zeitplans gelten, solange sie einen
-        Wert liefern, z. B. Template-Sensoren für Boost oder Urlaub. Die
-        Reihenfolge zählt: Der oberste mit einem Wert gilt, egal ob er wärmer
-        oder kühler als der Zeitplan ist und ob jemand da ist. Der Wert muss im
-        Bereich des Thermostats liegen und zu seiner Schrittweite passen. Am
-        besten fragen die Sensoren ihre Quelle direkt ab (Kalender, Timer,
-        Schalter), keine andere Template-Entität (siehe README, "Neu laden").
+        Wert liefern, z. B. aus den Blueprints "Frostschutz" und "Abwesenheit"
+        oder ein Template-Sensor für den Urlaub. Die Reihenfolge zählt: Der
+        oberste mit einem Wert gilt, egal ob er wärmer oder kühler als der
+        Zeitplan ist. Der Wert muss im Bereich des Thermostats liegen und zu
+        seiner Schrittweite passen. Am besten fragen die Sensoren ihre Quelle
+        direkt ab (Kalender, Timer, Schalter), keine andere Template-Entität
+        (siehe README, "Neu laden").
       default: []
       selector:
         entity:
@@ -68,90 +47,27 @@ blueprint:
             - domain: sensor
               integration: template
               device_class: temperature
-    presence_sensor:
-      name: "Anwesenheits-Sensoren (optional)"
-      description: >-
-        Wer oder was zeigt, dass jemand da ist: Personen (z. B. über die
-        Home-Assistant-App), binäre Sensoren oder Schalter-Helfer
-        (input_boolean, z. B. für Gäste ohne App oder zum Vorheizen). Als
-        anwesend zählen "home" und "on", bei Personen also nur die Zone
-        Zuhause. Abgesenkt wird erst, wenn alle abwesend melden. Ist einer
-        unavailable oder unknown, zählt er als anwesend, damit ein Ausfall
-        niemanden frieren lässt. Ohne Sensor wird nie abgesenkt.
-      default: []
-      selector:
-        entity:
-          multiple: true
-          filter:
-            - domain: person
-            - domain: binary_sensor
-              device_class: presence
-            - domain: input_boolean
-    window_open_temp:
-      name: "Frostschutz bei offenem Fenster"
-      description: >-
-        Gilt, solange mindestens ein Fenster offen ist. Muss im Bereich des
-        Thermostats liegen (min_temp), sonst lehnt HA den Wert mit einem
-        Fehler im Log ab.
-      default: 5
-      selector:
-        number:
-          min: 5
-          max: 15
-          step: 0.5
-          unit_of_measurement: "°C"
-          mode: slider
-    away_temp:
-      name: "Temperatur bei Abwesenheit"
-      description: >-
-        Gilt statt des Zeitplans, solange niemand da ist, auch nachts. Sollte
-        nicht über der niedrigsten Temperatur im Zeitplan liegen, sonst wird bei
-        Abwesenheit mehr geheizt als geplant. Die Vorgabe entspricht der
-        Empfehlung des Umweltbundesamts für einige Stunden Abwesenheit.
-      default: 18
-      selector:
-        number:
-          min: 5
-          max: 25
-          step: 0.5
-          unit_of_measurement: "°C"
-          mode: slider
 
 variables:
   _schedule: !input schedule
-  _window_sensor: !input window_sensor
   _override_sensor: !input override_sensor
-  _presence_sensor: !input presence_sensor
-  _window_open_temp: !input window_open_temp
-  _away_temp: !input away_temp
 
 # Die Heizungssteuerung schreibt bei jeder Änderung dieses Sensors, auch bei
 # reinen Attributänderungen. Er darf sich also nur ändern, wenn geschrieben
 # werden soll.
 #
 # flatten, weil statt einer Liste auch eine einzelne Entity-ID erlaubt ist.
-# Die Zwischenwerte stehen im Template statt unter variables, weil HA Änderungen
-# von Entitäten nur im Template selbst verfolgt.
 sensor:
   - name: "Solltemperatur"
     unit_of_measurement: "°C"
     device_class: temperature
     state: >-
-      {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
-      {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
       {% set override = [_override_sensor] | flatten | map('states')
          | select('is_number') | map('float') | first | default(none) %}
-      {% set presence = [_presence_sensor] | flatten | map('states') | list %}
-      {% set away = presence
-         and not presence | intersect(['home', 'on', 'unavailable', 'unknown']) %}
-      {% if window_open %}
-        {{ _window_open_temp }}
-      {% elif override is not none %}
+      {% if override is not none %}
         {{ override }}
-      {% elif away %}
-        {{ _away_temp }}
       {% else %}
-        {{ planned }}
+        {{ state_attr(_schedule, 'temperature') | float(none) }}
       {% endif %}
     attributes:
       naechster_wechsel: "{{ state_attr(_schedule, 'next_event') }}"
