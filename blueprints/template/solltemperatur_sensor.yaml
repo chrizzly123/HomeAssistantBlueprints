@@ -3,15 +3,16 @@ blueprint:
   source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/solltemperatur_sensor.yaml
   description: >-
     Entscheidet, welche Solltemperatur in einem Raum gilt: der Frostschutz,
-    solange mindestens ein Fenster offen ist, sonst die Temperatur aus dem
-    aktiven Block des Zeitplans. Ist niemand da, wird sie auf die Temperatur bei
-    Abwesenheit begrenzt.
+    solange mindestens ein Fenster offen ist, sonst der erste Vorrang-Sensor mit
+    einem Wert, sonst die Temperatur aus dem aktiven Block des Zeitplans. Ist
+    niemand da, wird der Zeitplan auf die Temperatur bei Abwesenheit begrenzt.
 
 
-    Außerhalb von Blöcken ist der Sensor "unbekannt", und das Thermostat behält
-    seinen Sollwert. Wird das letzte Fenster in so einer Lücke geschlossen oder
-    kommt jemand nach Hause, bleibt also der niedrige Wert bis zum nächsten
-    Block stehen; der Zeitplan sollte die Woche lückenlos abdecken.
+    Außerhalb von Blöcken ist der Sensor "unbekannt", solange kein Fenster offen
+    ist und kein Vorrang-Sensor einen Wert hat, und das Thermostat behält seinen
+    Sollwert. Wird das letzte Fenster in so einer Lücke geschlossen, endet ein
+    Vorrang oder kommt jemand nach Hause, bleibt also der vorige Wert bis zum
+    nächsten Block stehen; der Zeitplan sollte die Woche lückenlos abdecken.
 
 
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
@@ -35,10 +36,8 @@ blueprint:
         Binäre Sensoren, die "on" werden, wenn ihr Fenster offen ist. Ohne
         Sensor gilt der Frostschutz nie. Ist ein Sensor unavailable oder
         unknown, gilt sein Fenster als zu; die anderen zählen weiter. Am
-        besten die Sensoren direkt wählen: Ist einer selbst ein Template
-        (z. B. für delay_off), gilt sein Fenster beim Neuladen der
-        Template-Entitäten kurz als zu, und ein offenes Fenster kann danach
-        ohne Frostschutz bleiben. Hängt ein Sensor auf "on", lässt sich der
+        besten die Sensoren direkt wählen, keine Template-Sensoren (siehe
+        README, "Neu laden"). Hängt ein Sensor auf "on", lässt sich der
         Frostschutz umgehen, indem das Thermostat von auto auf heat gestellt
         wird.
       default: []
@@ -51,6 +50,24 @@ blueprint:
                 - window
                 - door
                 - opening
+    override_sensor:
+      name: "Vorrang-Sensoren (optional)"
+      description: >-
+        Temperatursensoren, die statt des Zeitplans gelten, solange sie einen
+        Wert liefern, z. B. Template-Sensoren für Boost oder Urlaub. Die
+        Reihenfolge zählt: Der oberste mit einem Wert gilt, egal ob er wärmer
+        oder kühler als der Zeitplan ist und ob jemand da ist. Der Wert muss im
+        Bereich des Thermostats liegen und zu seiner Schrittweite passen. Am
+        besten fragen die Sensoren ihre Quelle direkt ab (Kalender, Timer,
+        Schalter), keine andere Template-Entität (siehe README, "Neu laden").
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: sensor
+              integration: template
+              device_class: temperature
     presence_sensor:
       name: "Anwesenheits-Sensoren (optional)"
       description: >-
@@ -102,6 +119,7 @@ blueprint:
 variables:
   _schedule: !input schedule
   _window_sensor: !input window_sensor
+  _override_sensor: !input override_sensor
   _presence_sensor: !input presence_sensor
   _window_open_temp: !input window_open_temp
   _away_temp: !input away_temp
@@ -120,11 +138,15 @@ sensor:
     state: >-
       {% set planned = state_attr(_schedule, 'temperature') | float(none) %}
       {% set window_open = 'on' in [_window_sensor] | flatten | map('states') %}
+      {% set override = [_override_sensor] | flatten | map('states')
+         | select('is_number') | map('float') | first | default(none) %}
       {% set presence = [_presence_sensor] | flatten | map('states') | list %}
       {% set away = presence
          and not presence | intersect(['home', 'on', 'unavailable', 'unknown']) %}
       {% if window_open %}
         {{ _window_open_temp }}
+      {% elif override is not none %}
+        {{ override }}
       {% elif away and planned is not none %}
         {{ [planned, _away_temp] | min }}
       {% else %}
