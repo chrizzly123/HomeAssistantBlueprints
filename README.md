@@ -75,7 +75,7 @@ Danach im UI, in dieser Reihenfolge:
 1. Die Entitäten des Raums dem Bereich zuordnen und ihre Entity-IDs neu erzeugen. HA bildet die Entity-ID aus Bereich und Name, z. B. `sensor.wohnzimmer_frostschutz`. Dafür brauchen sie die `unique_id`. Erst danach passen die IDs unter `override_sensor`.
 2. Eine Automation aus dem Blueprint "Heizungssteuerung" anlegen, und zwar mit der Climate-Entität aus `auto_climate`, nicht mit dem echten Thermostat. Das kennt kein `auto`.
 
-Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird der Raum nicht geregelt, und im Log steht kein Hinweis darauf. Bei einer falschen Entity-ID unter `override_sensor` ist der Solltemperatur-Sensor `unavailable`, und der Raum wird ebenfalls nicht geregelt.
+Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird der Raum nicht geregelt, und im Log steht kein Hinweis darauf. Bei einer falschen Entity-ID unter `override_sensor` ist der Solltemperatur-Sensor `unavailable`, und der Raum wird ebenfalls nicht geregelt. Eine falsche Entity-ID unter `entity` fällt dagegen nicht auf: Der Vorrang-Sensor bleibt dann `unknown`, ein Frostschutz greift nie.
 
 ## Hinweise
 

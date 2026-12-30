@@ -61,13 +61,15 @@ sensor:
   - name: "Solltemperatur"
     unit_of_measurement: "°C"
     device_class: temperature
-    # Ohne diese Bedingung spränge der Wert beim Neuladen der Template-Entitäten
-    # kurz auf den Zeitplan, weil die Vorrang-Sensoren zuerst verschwinden.
-    # Außerdem fällt so eine falsche Entity-ID auf.
+    # Nur verfügbar, wenn alle Vorrang-Sensoren geladen sind. Sonst spränge der
+    # Wert beim Neuladen der Template-Entitäten kurz auf den Zeitplan, und eine
+    # falsche Entity-ID fiele nicht auf. An nicht geladene Entitäten setzt HA das
+    # Attribut restored. Ein geladener, aber ausgefallener Sensor wird nur
+    # übersprungen, damit z. B. der Frostschutz weiter gilt.
     availability: >-
       {% set sensors = [_override_sensor] | flatten %}
-      {{ expand(sensors) | rejectattr('state', 'eq', 'unavailable') | list | count
-         == sensors | count }}
+      {{ expand(sensors) | rejectattr('attributes.restored', 'defined')
+         | list | count == sensors | count }}
     state: >-
       {% set override = [_override_sensor] | flatten | map('states')
          | select('is_number') | map('float') | first | default(none) %}

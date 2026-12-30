@@ -33,8 +33,8 @@ blueprint:
     when:
       name: "Gilt, solange"
       description: >-
-        "active": mindestens eine Entität ist aktiv. "inactive": alle sind
-        inaktiv, z. B. für die Abwesenheit.
+        "active" z. B. für ein offenes Fenster, "inactive" z. B. für die
+        Abwesenheit.
       default: active
       selector:
         select:
