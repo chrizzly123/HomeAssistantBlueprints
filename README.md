@@ -8,8 +8,7 @@ Blueprints für Home Assistant, mit denen Heizkörperthermostate pro Raum einem 
 | --- | --- | --- |
 | [Heizungssteuerung](blueprints/automation/heizungssteuerung.yaml) | Automation | [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrizzly123%2FHomeAssistantBlueprints%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fheizungssteuerung.yaml) |
 | [Solltemperatur](blueprints/template/solltemperatur_sensor.yaml) | Template | [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrizzly123%2FHomeAssistantBlueprints%2Fblob%2Fmain%2Fblueprints%2Ftemplate%2Fsolltemperatur_sensor.yaml) |
-| [Frostschutz](blueprints/template/frostschutz_sensor.yaml) | Template | [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrizzly123%2FHomeAssistantBlueprints%2Fblob%2Fmain%2Fblueprints%2Ftemplate%2Ffrostschutz_sensor.yaml) |
-| [Abwesenheit](blueprints/template/abwesenheit_sensor.yaml) | Template | [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrizzly123%2FHomeAssistantBlueprints%2Fblob%2Fmain%2Fblueprints%2Ftemplate%2Fabwesenheit_sensor.yaml) |
+| [Feste Temperatur](blueprints/template/feste_temperatur_sensor.yaml) | Template | [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrizzly123%2FHomeAssistantBlueprints%2Fblob%2Fmain%2Fblueprints%2Ftemplate%2Ffeste_temperatur_sensor.yaml) |
 | [Climate mit virtuellem Auto-Modus](blueprints/template/auto_climate.yaml) | Template | [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrizzly123%2FHomeAssistantBlueprints%2Fblob%2Fmain%2Fblueprints%2Ftemplate%2Fauto_climate.yaml) |
 
 Der Import legt die Dateien im Unterordner `chrizzly123/` ab. Für die Template-Blueprints gilt außerdem:
@@ -20,7 +19,7 @@ Der Import legt die Dateien im Unterordner `chrizzly123/` ab. Für die Template-
 Die Blueprints arbeiten zusammen:
 
 - `solltemperatur_sensor` entscheidet, welche Temperatur im Raum gilt: der oberste Vorrang-Sensor mit einem Wert, sonst der Zeitplan.
-- `frostschutz_sensor` und `abwesenheit_sensor` sind Vorrang-Sensoren: Sie liefern eine feste Temperatur, solange ein Fenster offen oder niemand da ist.
+- `feste_temperatur_sensor` ist ein Vorrang-Sensor: Er liefert eine feste Temperatur, solange z. B. ein Fenster offen, niemand da oder Urlaub ist.
 - `heizungssteuerung` überträgt diesen Wert ins Thermostat, solange es im Modus `auto` ist. Wann genau geschrieben wird und wie lange manuelle Änderungen gelten, steht in der Beschreibung des Blueprints.
 - `auto_climate` stellt den Modus `auto` für Thermostate bereit, die ihn nicht haben.
 
@@ -37,15 +36,19 @@ template:
         auto_helper: input_boolean.wohnzimmer_automodus
     unique_id: wohnzimmer_heizung
   - use_blueprint:
-      path: chrizzly123/frostschutz_sensor.yaml
+      path: chrizzly123/feste_temperatur_sensor.yaml
       input:
-        window_sensor: [binary_sensor.wohnzimmer_fenster]
+        entities: [binary_sensor.wohnzimmer_fenster]
+        temp: 5
+    name: "Frostschutz"
     unique_id: wohnzimmer_frostschutz
   - use_blueprint:
-      path: chrizzly123/abwesenheit_sensor.yaml
+      path: chrizzly123/feste_temperatur_sensor.yaml
       input:
-        presence_sensor: [person.anna, person.ben]
+        entities: [person.anna, person.ben]
+        when: inactive
         temp: 17
+    name: "Abwesenheit"
     unique_id: wohnzimmer_abwesenheit
   - use_blueprint:
       path: chrizzly123/solltemperatur_sensor.yaml
@@ -57,13 +60,14 @@ template:
           - sensor.urlaub
           - sensor.wohnzimmer_abwesenheit
     unique_id: wohnzimmer_solltemperatur
-  # Eigener Vorrang-Sensor, einer reicht für alle Räume
-  - sensor:
-      - name: "Urlaub"
-        device_class: temperature
-        unit_of_measurement: "°C"
-        unique_id: urlaub
-        state: "{{ 15 if is_state('calendar.urlaub', 'on') else none }}"
+  # Ohne Bereich, einer reicht für alle Räume
+  - use_blueprint:
+      path: chrizzly123/feste_temperatur_sensor.yaml
+      input:
+        entities: [calendar.urlaub]
+        temp: 15
+    name: "Urlaub"
+    unique_id: urlaub
 ```
 
 Danach im UI, in dieser Reihenfolge:
@@ -75,9 +79,9 @@ Zeigt die Automation auf das echte Thermostat oder auf eine alte Entity-ID, wird
 
 ## Hinweise
 
-- **Namen:** Die Template-Entitäten heißen "Heizung", "Solltemperatur", "Frostschutz" und "Abwesenheit", ohne Raum, den liefert der Bereich. Einen anderen Namen setzt `name:` direkt neben `use_blueprint`.
+- **Namen:** Die Template-Entitäten heißen "Heizung", "Solltemperatur" und "Feste Temperatur", ohne Raum, den liefert der Bereich. Einen anderen Namen setzt `name:` direkt neben `use_blueprint`, bei mehreren Vorrang-Sensoren pro Raum ist das nötig.
 - **Optionale Inputs:** Schlüssel ohne Wert ganz weglassen, nicht leer lassen. Ein leerer `override_sensor` macht den Solltemperatur-Sensor `unavailable`, und der Raum wird nicht geregelt.
-- **Vorrang-Sensoren:** Bei `none` gilt der nächste in der Liste, am Ende der Zeitplan. Der Frostschutz gehört nach ganz oben, die Abwesenheit nach ganz unten.
+- **Vorrang-Sensoren:** Hat einer keinen Wert, gilt der nächste in der Liste, am Ende der Zeitplan. Der Frostschutz gehört nach ganz oben, die Abwesenheit nach ganz unten. Ihre Temperatur sollte nicht über der niedrigsten im Zeitplan liegen, sonst wird bei Abwesenheit mehr geheizt als geplant. Hängt ein Fenster-Sensor auf "on", lässt sich der Frostschutz umgehen, indem das Thermostat von `auto` auf `heat` gestellt wird.
 - **Aus und wieder an:** Am Gerät eingeschaltet, gilt der Modus von vorher. Über HA (`climate.toggle`, `climate.turn_on`) landet das Thermostat immer auf `heat`, also ohne Zeitplan und ohne Frostschutz bei offenem Fenster, bis jemand `auto` wählt. Das gibt HA so vor.
 - **Zeitplan:** Jeder Block braucht die Solltemperatur als `temperature: 21`, im UI unter "Zusätzliche Daten", im YAML unter `data`. Ohne sie gibt es in diesem Block keine Solltemperatur, und das Thermostat behält seinen Wert. Der Zeitplan kann auch im UI angelegt werden (Einstellungen > Geräte & Dienste > Helfer > Zeitplan), und mehrere Räume können sich einen teilen. Nachtblöcke werden um Mitternacht geteilt.
 - **Neu laden:** Nach Änderungen am Zeitplan im YAML reicht "Zeitpläne neu laden". Die Template-Entitäten neu zu laden, beendet auch manuelle Änderungen am Thermostat. Das passiert auch bei "Alle YAML-Konfigurationen" und beim Aktualisieren eines Template-Blueprints. Ist ein Fenster-Sensor selbst ein Template oder fragt ein Vorrang-Sensor eine andere Template-Entität ab, kann danach die Temperatur aus dem Zeitplan stehen bleiben, auch bei offenem Fenster. Einmal `heat` und dann wieder `auto` wählen schreibt den richtigen Wert.

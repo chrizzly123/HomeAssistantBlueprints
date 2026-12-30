@@ -32,13 +32,13 @@ blueprint:
       name: "Vorrang-Sensoren (optional)"
       description: >-
         Temperatursensoren, die statt des Zeitplans gelten, solange sie einen
-        Wert liefern, z. B. aus den Blueprints "Frostschutz" und "Abwesenheit"
-        oder ein Template-Sensor für den Urlaub. Die Reihenfolge zählt: Der
-        oberste mit einem Wert gilt, egal ob er wärmer oder kühler als der
-        Zeitplan ist. Der Wert muss im Bereich des Thermostats liegen und zu
-        seiner Schrittweite passen. Am besten fragen die Sensoren ihre Quelle
-        direkt ab (Kalender, Timer, Schalter), keine andere Template-Entität
-        (siehe README, "Neu laden").
+        Wert liefern, z. B. aus dem Blueprint "Feste Temperatur" für
+        Frostschutz, Abwesenheit oder Urlaub. Die Reihenfolge zählt: Der oberste
+        mit einem Wert gilt, egal ob er wärmer oder kühler als der Zeitplan ist.
+        Der Wert muss im Bereich des Thermostats liegen und zu seiner
+        Schrittweite passen. Eigene Template-Sensoren fragen ihre Quelle am
+        besten direkt ab, keine andere Template-Entität (siehe README, "Neu
+        laden").
       default: []
       selector:
         entity:

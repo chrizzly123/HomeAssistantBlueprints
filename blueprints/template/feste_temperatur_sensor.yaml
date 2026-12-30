@@ -1,0 +1,77 @@
+blueprint:
+  name: "Feste Temperatur"
+  source_url: https://github.com/chrizzly123/HomeAssistantBlueprints/blob/main/blueprints/template/feste_temperatur_sensor.yaml
+  description: >-
+    Vorrang-Sensor für den Blueprint "Solltemperatur": Liefert eine feste
+    Temperatur, solange etwas aktiv oder inaktiv ist, sonst keinen Wert. Z. B.
+    Frostschutz, solange ein Fenster offen ist, oder eine Absenkung, solange
+    niemand da ist.
+
+
+    Als aktiv zählen "on" (z. B. Fenster offen, Termin im Kalender), "active"
+    (Timer läuft) und "home" (Person in der Zone Zuhause). Fällt eine Entität
+    aus, löst sie den Vorrang nie aus: Ein Fenster gilt dann als zu, eine Person
+    als anwesend.
+  domain: template
+  input:
+    entities:
+      name: "Entitäten"
+      description: >-
+        Wovon der Vorrang abhängt. Am besten die Quelle direkt wählen, keine
+        Template-Entitäten (siehe README, "Neu laden").
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain:
+                - binary_sensor
+                - calendar
+                - input_boolean
+                - person
+                - schedule
+                - timer
+    when:
+      name: "Gilt, solange"
+      description: >-
+        "active": mindestens eine Entität ist aktiv. "inactive": alle sind
+        inaktiv, z. B. für die Abwesenheit.
+      default: active
+      selector:
+        select:
+          options:
+            - label: "mindestens eine aktiv ist"
+              value: active
+            - label: "alle inaktiv sind"
+              value: inactive
+    temp:
+      name: "Temperatur"
+      description: >-
+        Muss im Bereich des Thermostats liegen, sonst lehnt HA den Wert mit
+        einem Fehler im Log ab, und zu seiner Schrittweite passen.
+      selector:
+        number:
+          min: 5
+          max: 30
+          step: 0.5
+          unit_of_measurement: "°C"
+          mode: slider
+
+variables:
+  _entities: !input entities
+  _when: !input when
+  _temp: !input temp
+
+# flatten, weil statt einer Liste auch eine einzelne Entity-ID erlaubt ist.
+sensor:
+  - name: "Feste Temperatur"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state: >-
+      {% set current = [_entities] | flatten | map('states') | list %}
+      {% set active = current | intersect(['on', 'active', 'home']) %}
+      {% set failed = current | intersect(['unavailable', 'unknown']) %}
+      {% if _when == 'inactive' %}
+        {{ none if active or failed else _temp }}
+      {% else %}
+        {{ _temp if active else none }}
+      {% endif %}
