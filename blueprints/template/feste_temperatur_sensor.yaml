@@ -62,6 +62,8 @@ variables:
   _temp: !input temp
 
 # flatten, weil statt einer Liste auch eine einzelne Entity-ID erlaubt ist.
+# Die Zwischenwerte stehen im Template statt unter variables, weil HA Änderungen
+# von Entitäten nur im Template selbst verfolgt.
 sensor:
   - name: "Feste Temperatur"
     unit_of_measurement: "°C"
@@ -71,7 +73,7 @@ sensor:
       {% set active = current | intersect(['on', 'active', 'home']) %}
       {% set failed = current | intersect(['unavailable', 'unknown']) %}
       {% if _when == 'inactive' %}
-        {{ none if active or failed else _temp }}
+        {{ _temp if current and not active and not failed else none }}
       {% else %}
         {{ _temp if active else none }}
       {% endif %}
