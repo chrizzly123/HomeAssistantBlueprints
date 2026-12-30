@@ -4,15 +4,15 @@ blueprint:
   description: >-
     Entscheidet, welche Solltemperatur in einem Raum gilt: der Frostschutz,
     solange mindestens ein Fenster offen ist, sonst der erste Vorrang-Sensor mit
-    einem Wert, sonst die Temperatur aus dem aktiven Block des Zeitplans. Ist
-    niemand da, wird der Zeitplan auf die Temperatur bei Abwesenheit begrenzt.
+    einem Wert, sonst die Temperatur bei Abwesenheit, solange niemand da ist,
+    sonst die Temperatur aus dem aktiven Block des Zeitplans.
 
 
-    Außerhalb von Blöcken ist der Sensor "unbekannt", solange kein Fenster offen
-    ist und kein Vorrang-Sensor einen Wert hat, und das Thermostat behält seinen
-    Sollwert. Wird das letzte Fenster in so einer Lücke geschlossen, endet ein
-    Vorrang oder kommt jemand nach Hause, bleibt also der vorige Wert bis zum
-    nächsten Block stehen; der Zeitplan sollte die Woche lückenlos abdecken.
+    Außerhalb von Blöcken ist der Sensor "unbekannt", solange nichts davon den
+    Zeitplan übersteuert, und das Thermostat behält seinen Sollwert. Wird das
+    letzte Fenster in so einer Lücke geschlossen, endet ein Vorrang oder kommt
+    jemand nach Hause, bleibt also der vorige Wert bis zum nächsten Block stehen;
+    der Zeitplan sollte die Woche lückenlos abdecken.
 
 
     Das Attribut naechster_wechsel ist die nächste Block-Grenze. Es ändert sich
@@ -104,8 +104,9 @@ blueprint:
     away_temp:
       name: "Temperatur bei Abwesenheit"
       description: >-
-        Begrenzt den Zeitplan, solange niemand da ist. Verlangt er weniger
-        (z. B. nachts), gilt der Zeitplan. Die Vorgabe entspricht der
+        Gilt statt des Zeitplans, solange niemand da ist, auch nachts. Sollte
+        nicht über der niedrigsten Temperatur im Zeitplan liegen, sonst wird bei
+        Abwesenheit mehr geheizt als geplant. Die Vorgabe entspricht der
         Empfehlung des Umweltbundesamts für einige Stunden Abwesenheit.
       default: 18
       selector:
@@ -147,8 +148,8 @@ sensor:
         {{ _window_open_temp }}
       {% elif override is not none %}
         {{ override }}
-      {% elif away and planned is not none %}
-        {{ [planned, _away_temp] | min }}
+      {% elif away %}
+        {{ _away_temp }}
       {% else %}
         {{ planned }}
       {% endif %}
